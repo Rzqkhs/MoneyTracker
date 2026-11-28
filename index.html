@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mani — Minimalist Finance & Asset Tracker</title>
+
+  <!-- PWA & ikon -->
+  <meta name="description" content="Mani — pencatat keuangan dan aset yang minimalis, bisa dipakai offline." />
+  <meta name="theme-color" content="#3d4d56" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Mani" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+
+  <!-- Tailwind CSS (lokal, v3.4.17 — sama dengan versi CDN sebelumnya) -->
+  <script src="vendor/tailwind.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f4f7f8',
+              100: '#e3eaed',
+              200: '#c9d7dd',
+              500: '#5d737e',
+              600: '#4a5d67',
+              700: '#3d4d56',
+              800: '#2c383f',
+              900: '#1e272c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Font lokal: Inter & JetBrains Mono -->
+  <link rel="stylesheet" href="vendor/fonts.css">
+
+  <!-- Lucide Minimalist Vector Icons -->
+  <script src="vendor/lucide-mini.js"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    /* Modal yang sudah terbuka tidak boleh "muncul ulang" setiap kali isinya di-render ulang
+       (mis. saat menekan angka kalkulator). Animasi hanya jalan saat pertama dibuka. */
+    #modal-root.modal-settled .animate-slide-up,
+    #modal-root.modal-settled .animate-fade-in {
+      animation: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- App Shell Container -->
+  <div id="app" class="max-w-md mx-auto min-h-screen bg-slate-50 dark:bg-slate-900 sm:border-x sm:border-slate-200/80 dark:sm:border-slate-800 relative flex flex-col shadow-xl">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-full max-w-sm px-4 flex flex-col items-center gap-2"></div>
+
+    <!-- Main Dynamic View Area -->
+    <main id="main-content" class="flex-1 pb-24 overflow-y-auto no-scrollbar"></main>
+
+    <!-- Floating Action Button (Quick Add Transaction) -->
+    <button id="fab-add" onclick="openTransactionModal()" aria-label="Tambah Transaksi"
+      class="fixed bottom-20 right-5 sm:right-[calc(50%-12.5rem)] z-30 w-13 h-13 p-3.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-lg shadow-slate-900/20 dark:shadow-black/40 hover:scale-105 active:scale-95 transition-all flex items-center justify-center">
+      <i data-lucide="plus" class="w-6 h-6 stroke-[2.25]"></i>
+    </button>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800 px-2 py-1.5">
+      <div class="grid grid-cols-4 gap-1">
+        <button onclick="switchTab('ledger')" data-nav="ledger" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-900 dark:text-white">
+          <i data-lucide="book-open" class="w-5 h-5 mb-1 stroke-[1.85]"></i>
+          <span class="text-[11px] font-medium tracking-tight">Ledger</span>
+        </button>
+        <button onclick="switchTab('wallet')" data-nav="wallet" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-400 dark:text-slate-500">
+          <i data-lucide="wallet" class="w-5 h-5 mb-1 stroke-[1.85]"></i>
+          <span class="text-[11px] font-medium tracking-tight">Wallet</span>
+        </button>
+        <button onclick="switchTab('charts')" data-nav="charts" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-400 dark:text-slate-500">
+          <i data-lucide="pie-chart" class="w-5 h-5 mb-1 stroke-[1.85]"></i>
+          <span class="text-[11px] font-medium tracking-tight">Charts</span>
+        </button>
+        <button onclick="switchTab('more')" data-nav="more" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-400 dark:text-slate-500">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 mb-1 stroke-[1.85]"></i>
+          <span class="text-[11px] font-medium tracking-tight">More</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Modal Overlay Container -->
+    <div id="modal-root" class="hidden fixed inset-0 z-40"></div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * MANI MINIMALIST FINANCE TRACKER - CORE ENGINE & STATE
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'mani_minimal_finance_v2';
+
+    const CATEGORIES = {
+      expense: [
+        { id: 'food', name: 'Food', icon: 'utensils', color: '#3b82f6', bg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
+        { id: 'drinks', name: 'Drinks', icon: 'coffee', color: '#ec4899', bg: 'bg-pink-500/10 text-pink-600 dark:text-pink-400' },
+        { id: 'transport', name: 'Transport', icon: 'bus', color: '#8b5cf6', bg: 'bg-violet-500/10 text-violet-600 dark:text-violet-400' },
+        { id: 'entertainment', name: 'Entertainment', icon: 'film', color: '#f97316', bg: 'bg-orange-500/10 text-orange-600 dark:text-orange-400' },
+        { id: 'internet', name: 'Internet', icon: 'wifi', color: '#14b8a6', bg: 'bg-teal-500/10 text-teal-600 dark:text-teal-400' },
+        { id: 'tax', name: 'Tax & Bills', icon: 'receipt', color: '#eab308', bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+        { id: 'clothing', name: 'Clothing', icon: 'shirt', color: '#6366f1', bg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
+        { id: 'medical', name: 'Medical', icon: 'heart-pulse', color: '#ef4444', bg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400' },
+        { id: 'housing', name: 'Housing', icon: 'home', color: '#0ea5e9', bg: 'bg-sky-500/10 text-sky-600 dark:text-sky-400' },
+        { id: 'social', name: 'Social', icon: 'users', color: '#d946ef', bg: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400' },
+        { id: 'gifts', name: 'Gifts', icon: 'gift', color: '#f43f5e', bg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400' },
+        { id: 'education', name: 'Education', icon: 'graduation-cap', color: '#10b981', bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
+      ],
+      income: [
+        { id: 'salary', name: 'Bulanan', icon: 'briefcase', color: '#10b981', bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
+        { id: 'bonus', name: 'Bonus', icon: 'sparkles', color: '#0ea5e9', bg: 'bg-sky-500/10 text-sky-600 dark:text-sky-400' },
+        { id: 'parttime', name: 'Part-time', icon: 'laptop', color: '#8b5cf6', bg: 'bg-violet-500/10 text-violet-600 dark:text-violet-400' },
+        { id: 'investment', name: 'Investment', icon: 'trending-up', color: '#f59e0b', bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+        { id: 'other_inc', name: 'Other', icon: 'plus-circle', color: '#64748b', bg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400' },
+      ],
+      transfer: [
+        { id: 'transfer', name: 'Transfer', icon: 'arrow-left-right', color: '#5d737e', bg: 'bg-brand-500/10 text-brand-600 dark:text-brand-200' }
+      ]
+    };
+
+    const CURRENCIES = {
+      TWD: { symbol: 'NT$', name: 'New Taiwan Dollar (TWD)', rateToBase: 1.0 },
+      IDR: { symbol: 'Rp', name: 'Indonesian Rupiah (IDR)', rateToBase: 0.0018 },
+    };
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Clean Fresh Initial State
+    function getDefaultState() {
+      return {
+        darkMode: false,
+        privacyMode: false,
+        baseCurrency: 'TWD',
+        exchangeRates: {
+          TWD: 1.0,
+          IDR: 0.0018
+        },
+        lastAccountId: null,
+        ledgers: [
+          { id: 'mani', name: 'Mani', icon: 'book-open' }
+        ],
+        activeLedgerId: 'mani',
+        accounts: [
+          { id: 'acc_wallet', name: 'Wallet', group: 'Cash', currency: 'TWD', balance: 0, status: 'used', icon: 'banknote' }
+        ],
+        budgets: [],
+        transactions: []
+      };
+    }
+
+    // Hanya TWD & IDR yang didukung. Data lama yang memakai mata uang lain
+    // (USD/JPY/EUR) dikonversi sekali ke mata uang yang didukung, nilainya tetap setara.
+    function sanitizeCurrencies(s) {
+      const allowed = Object.keys(CURRENCIES);
+      const old = s.exchangeRates || {};
+      const rate = (c) => (Number(old[c]) > 0 ? Number(old[c]) : (CURRENCIES[c] ? CURRENCIES[c].rateToBase : 1));
+      const round2 = (n) => Math.round(n * 100) / 100;
+
+      const oldBase = s.baseCurrency;
+      const newBase = allowed.includes(oldBase) ? oldBase : 'TWD';
+      if (newBase !== oldBase && Array.isArray(s.budgets)) {
+        const f = rate(oldBase) / rate(newBase);
+        s.budgets.forEach(b => { b.limit = round2((Number(b.limit) || 0) * f); });
+      }
+      (s.accounts || []).forEach(acc => {
+        if (allowed.includes(acc.currency)) return;
+        const f = rate(acc.currency) / rate(newBase);
+        acc.balance = round2((Number(acc.balance) || 0) * f);
+        (s.transactions || []).forEach(t => {
+          if (t.accountId === acc.id) t.amount = round2((Number(t.amount) || 0) * f);
+        });
+        acc.currency = newBase;
+      });
+      s.baseCurrency = newBase;
+      s.exchangeRates = {};
+      allowed.forEach(c => { s.exchangeRates[c] = rate(c); });
+      return s;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return sanitizeCurrencies({ ...getDefaultState(), ...parsed });
+      } catch (err) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Gagal menyimpan ke penyimpanan lokal', 'error');
+      }
+    }
+
+    let state = loadState();
+    const todayStr = getTodayISO();
+
+    let ui = {
+      activeTab: 'ledger',
+      ledgerMode: 'details',
+      selectedMonth: todayStr.slice(0, 7),
+      selectedCalendarDay: todayStr,
+      calendarSummaryTab: 'expenses',
+      chartSubTab: 'expenses',
+      chartDimension: 'category',
+      ledgerDropdownOpen: false,
+      searchQuery: '',
+    };
+
+    /**
+     * ============================================================================
+     * CURRENCY, FORMATTING & UTILITY HELPERS
+     * ============================================================================
+     */
+
+    function getCurrencySymbol(code) {
+      return (CURRENCIES[code] && CURRENCIES[code].symbol) || code + ' ';
+    }
+
+    function convertToBase(amount, currency) {
+      if (currency === state.baseCurrency) return amount;
+      const rateFrom = state.exchangeRates[currency] ?? 1;
+      const rateBase = state.exchangeRates[state.baseCurrency] ?? 1;
+      return (amount * rateFrom) / rateBase;
+    }
+
+    function convertCurrency(amount, fromCurr, toCurr) {
+      if (fromCurr === toCurr) return amount;
+      const inBase = convertToBase(amount, fromCurr);
+      const rateTo = state.exchangeRates[toCurr] ?? 1;
+      const rateBase = state.exchangeRates[state.baseCurrency] ?? 1;
+      return (inBase * rateBase) / rateTo;
+    }
+
+    function formatNumber(num, decimals = 2) {
+      const abs = Math.abs(num);
+      const isWhole = Math.abs(abs - Math.round(abs)) < 0.005;
+      return abs.toLocaleString('en-US', {
+        minimumFractionDigits: isWhole ? 0 : decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function formatMoney(amount, currency = state.baseCurrency, showSign = false) {
+      if (state.privacyMode) return '••••••';
+      const sym = getCurrencySymbol(currency);
+      const sign = amount < -0.001 ? '-' : (showSign && amount > 0.001 ? '+' : '');
+      const decimals = currency === 'IDR' ? 0 : 2;
+      return `${sign}${sym}${formatNumber(amount, decimals)}`;
+    }
+
+    function findCategory(type, id) {
+      const pool = CATEGORIES[type] || [];
+      return pool.find(c => c.id === id) ||
+        CATEGORIES.expense.find(c => c.id === id) ||
+        CATEGORIES.income.find(c => c.id === id) ||
+        { id: 'other', name: 'Other', icon: 'circle-dot', color: '#64748b', bg: 'bg-slate-500/10 text-slate-500' };
+    }
+
+    function getAccountById(id) {
+      return state.accounts.find(a => a.id === id) || { id: 'unknown', name: 'Deleted Account', currency: state.baseCurrency, balance: 0, icon: 'wallet', group: 'Cash' };
+    }
+
+    function getActiveLedger() {
+      return state.ledgers.find(l => l.id === state.activeLedgerId) || state.ledgers[0] || { id: 'mani', name: 'Mani' };
+    }
+
+    function getLedgerTransactions(monthFilter = null) {
+      return state.transactions
+        .filter(t => t.ledgerId === state.activeLedgerId)
+        .filter(t => !monthFilter || t.date.startsWith(monthFilter))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    }
+
+    function formatMonthLabel(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const date = new Date(y, m - 1, 1);
+      return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function shiftMonth(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatDayHeader(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      const weekday = date.toLocaleDateString('en-US', { weekday: 'short' });
+      return `${weekday}, ${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorCls = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900';
+      el.className = `${colorCls} px-4 py-2.5 rounded-2xl text-xs font-medium shadow-lg animate-fade-in flex items-center gap-2`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 2400);
+    }
+
+    // Safe Pure-JS Arithmetic Evaluator (No eval)
+    function evaluateExpression(expr) {
+      const cleaned = String(expr || '0').replace(/×/g, '*').replace(/÷/g, '/').replace(/[^0-9+\-*/.]/g, '');
+      if (!cleaned) return 0;
+      const tokens = cleaned.match(/(\d+\.?\d*|\.\d+|[+\-*/])/g);
+      if (!tokens || tokens.length === 0) return 0;
+
+      const values = [];
+      const ops = [];
+      const precedence = { '+': 1, '-': 1, '*': 2, '/': 2 };
+
+      function applyOp() {
+        const op = ops.pop();
+        const b = values.pop() ?? 0;
+        const a = values.pop() ?? 0;
+        if (op === '+') values.push(a + b);
+        else if (op === '-') values.push(a - b);
+        else if (op === '*') values.push(a * b);
+        else if (op === '/') values.push(b === 0 ? 0 : a / b);
+      }
+
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        if (!isNaN(parseFloat(tok))) {
+          values.push(parseFloat(tok));
+        } else if (tok in precedence) {
+          if (i === tokens.length - 1) break;
+          while (ops.length && precedence[ops[ops.length - 1]] >= precedence[tok]) {
+            applyOp();
+          }
+          ops.push(tok);
+        }
+      }
+      while (ops.length) applyOp();
+      const result = values[0] || 0;
+      return Number.isFinite(result) ? Math.round(result * 100) / 100 : 0;
+    }
+
+    /**
+     * ============================================================================
+     * NAVIGATION & RENDER ORCHESTRATOR
+     * ============================================================================
+     */
+
+    function switchTab(tab) {
+      ui.activeTab = tab;
+      ui.ledgerDropdownOpen = false;
+      render();
+    }
+
+    function applyTheme() {
+      const root = document.documentElement;
+      if (state.darkMode) root.classList.add('dark');
+      else root.classList.remove('dark');
+    }
+
+    function render() {
+      applyTheme();
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-nav') === ui.activeTab;
+        btn.className = `nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors ${
+          isActive
+            ? 'text-slate-900 dark:text-white font-semibold'
+            : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
+        }`;
+      });
+
+      const fab = document.getElementById('fab-add');
+      if (fab) {
+        fab.style.display = (ui.activeTab === 'ledger' || ui.activeTab === 'wallet') ? 'flex' : 'none';
+      }
+
+      const main = document.getElementById('main-content');
+      if (ui.activeTab === 'ledger') main.innerHTML = renderLedgerView();
+      else if (ui.activeTab === 'wallet') main.innerHTML = renderWalletView();
+      else if (ui.activeTab === 'charts') main.innerHTML = renderChartsView();
+      else if (ui.activeTab === 'more') main.innerHTML = renderMoreView();
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * VIEW 1: LEDGER (DETAILS & CALENDAR)
+     * ============================================================================
+     */
+
+    function renderLedgerView() {
+      const ledger = getActiveLedger();
+      const monthTxs = getLedgerTransactions(ui.selectedMonth);
+
+      let totalExpense = 0;
+      let totalIncome = 0;
+      monthTxs.forEach(tx => {
+        const acc = getAccountById(tx.accountId);
+        const valBase = convertToBase(tx.amount, acc.currency);
+        if (tx.type === 'expense') totalExpense += valBase;
+        else if (tx.type === 'income') totalIncome += valBase;
+      });
+      const netFlow = totalIncome - totalExpense;
+
+      return `
+        <div class="bg-gradient-to-b from-brand-700 to-brand-600 dark:from-slate-800 dark:to-slate-900 text-white pt-5 pb-14 px-5 rounded-b-3xl relative">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="openSearchModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="Search">
+              <i data-lucide="search" class="w-4 h-4"></i>
+            </button>
+
+            <div class="flex items-center gap-2">
+              <div class="bg-white/15 backdrop-blur-xs p-1 rounded-full flex items-center text-xs font-medium">
+                <button onclick="setLedgerMode('details')" class="px-3 py-1 rounded-full transition-all flex items-center gap-1.5 ${ui.ledgerMode === 'details' ? 'bg-white text-slate-900 shadow-xs' : 'text-white/85 hover:text-white'}">
+                  <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                  <span>Details</span>
+                </button>
+                <button onclick="setLedgerMode('calendar')" class="px-3 py-1 rounded-full transition-all flex items-center gap-1.5 ${ui.ledgerMode === 'calendar' ? 'bg-white text-slate-900 shadow-xs' : 'text-white/85 hover:text-white'}">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>Calendar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative inline-block">
+            <button onclick="toggleLedgerDropdown()" class="flex items-center gap-2 text-left group">
+              <h1 class="text-2xl font-bold tracking-tight">${escapeHtml(ledger.name)}</h1>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-white/70 group-hover:text-white transition-transform ${ui.ledgerDropdownOpen ? 'rotate-180' : ''}"></i>
+            </button>
+
+            ${ui.ledgerDropdownOpen ? `
+              <div class="mt-2 bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-2 flex items-center gap-2 animate-fade-in">
+                ${state.ledgers.map(l => `
+                  <button onclick="selectLedger('${l.id}')" class="flex flex-col items-center justify-center w-16 py-2 rounded-xl transition-all ${l.id === state.activeLedgerId ? 'bg-white text-slate-900 shadow-sm' : 'text-white/80 hover:bg-white/10'}">
+                    <i data-lucide="${l.icon || 'book-open'}" class="w-4 h-4 mb-1"></i>
+                    <span class="text-[11px] font-medium truncate max-w-[56px]">${escapeHtml(l.name)}</span>
+                  </button>
+                `).join('')}
+                <button onclick="openNewLedgerModal()" class="flex flex-col items-center justify-center w-16 py-2 rounded-xl text-white/80 hover:bg-white/10 border border-dashed border-white/30">
+                  <i data-lucide="plus" class="w-4 h-4 mb-1"></i>
+                  <span class="text-[11px] font-medium">New</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+
+        <div class="px-4 -mt-9 relative z-10 space-y-3.5">
+          ${ui.ledgerMode === 'details'
+            ? renderLedgerDetailsContent(monthTxs, totalExpense, totalIncome, netFlow)
+            : renderLedgerCalendarContent(monthTxs)
+          }
+        </div>
+      `;
+    }
+
+    function renderLedgerDetailsContent(monthTxs, totalExpense, totalIncome, netFlow) {
+      const [y, m] = ui.selectedMonth.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const dailyPoints = Array.from({ length: daysInMonth }, (_, idx) => {
+        const dayStr = `${ui.selectedMonth}-${String(idx + 1).padStart(2, '0')}`;
+        const daySum = monthTxs
+          .filter(t => t.date === dayStr && t.type !== 'transfer')
+          .reduce((acc, t) => {
+            const val = convertToBase(t.amount, getAccountById(t.accountId).currency);
+            return acc + (t.type === 'income' ? val : -val);
+          }, 0);
+        return daySum;
+      });
+
+      const maxAbs = Math.max(100, ...dailyPoints.map(Math.abs));
+      const sparkPoints = dailyPoints.map((val, i) => {
+        const x = (i / Math.max(1, daysInMonth - 1)) * 100;
+        const yPos = 22 - (val / maxAbs) * 18;
+        return `${x.toFixed(1)},${yPos.toFixed(1)}`;
+      }).join(' ');
+
+      const grouped = {};
+      monthTxs.forEach(tx => {
+        if (!grouped[tx.date]) grouped[tx.date] = [];
+        grouped[tx.date].push(tx);
+      });
+
+      return `
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <span class="text-sm font-semibold tabular-nums tracking-tight">${ui.selectedMonth.replace('-', '/')}</span>
+              <button onclick="changeMonth(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <button onclick="togglePrivacyMode()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400" title="Hide/Show Balances">
+              <i data-lucide="${state.privacyMode ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 mb-3">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-medium mb-0.5">Monthly Balance</p>
+              <p class="text-2xl font-bold tabular-nums tracking-tight ${netFlow < 0 ? 'text-rose-500' : (netFlow > 0 ? 'text-emerald-500' : 'text-slate-900 dark:text-white')}">
+                ${formatMoney(netFlow, state.baseCurrency, netFlow > 0)}
+              </p>
+            </div>
+            <svg viewBox="0 0 100 44" class="w-28 h-11 overflow-visible shrink-0">
+              <line x1="0" y1="22" x2="100" y2="22" stroke="currentColor" class="text-slate-200 dark:text-slate-700" stroke-width="0.8" stroke-dasharray="2,2" />
+              <polyline fill="none" stroke="${netFlow < 0 ? '#f43f5e' : '#10b981'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${sparkPoints}" />
+            </svg>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-700/70 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Expense</span>
+              <span class="font-semibold tabular-nums text-rose-500">${formatMoney(totalExpense)}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Income</span>
+              <span class="font-semibold tabular-nums text-emerald-500">${formatMoney(totalIncome)}</span>
+            </div>
+          </div>
+        </div>
+
+        ${Object.keys(grouped).length === 0 ? `
+          <div class="bg-white dark:bg-slate-800/80 rounded-2xl p-10 text-center border border-slate-200/70 dark:border-slate-700/60">
+            <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-700/70 mx-auto flex items-center justify-center text-slate-400 mb-3">
+              <i data-lucide="inbox" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-300">No transactions yet</p>
+            <p class="text-xs text-slate-400 mt-1">Tap the + button below to record your first transaction.</p>
+          </div>
+        ` : Object.entries(grouped).map(([dateStr, txs]) => {
+          const dayExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + convertToBase(t.amount, getAccountById(t.accountId).currency), 0);
+          const dayInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + convertToBase(t.amount, getAccountById(t.accountId).currency), 0);
+          return `
+            <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 overflow-hidden shadow-xs">
+              <div class="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-[11px] text-slate-400 font-medium">
+                <span>${formatDayHeader(dateStr)}</span>
+                <div class="flex items-center gap-3 tabular-nums">
+                  ${dayInc > 0 ? `<span class="text-emerald-500">Income: ${formatMoney(dayInc)}</span>` : ''}
+                  ${dayExp > 0 ? `<span>Expense: ${formatMoney(dayExp)}</span>` : ''}
+                </div>
+              </div>
+              <div class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                ${txs.map(tx => renderTransactionRow(tx)).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function renderTransactionRow(tx) {
+      const cat = findCategory(tx.type, tx.categoryId);
+      const acc = getAccountById(tx.accountId);
+      const toAcc = tx.toAccountId ? getAccountById(tx.toAccountId) : null;
+      const isExp = tx.type === 'expense';
+      const isInc = tx.type === 'income';
+      const amountColor = isExp ? 'text-rose-500' : (isInc ? 'text-emerald-500' : 'text-slate-700 dark:text-slate-200');
+      const prefix = isExp ? '-' : (isInc ? '+' : '');
+
+      return `
+        <button onclick="openTransactionModal('${tx.id}')" class="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors text-left">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl ${cat.bg} flex items-center justify-center shrink-0">
+              <i data-lucide="${cat.icon}" class="w-4 h-4 stroke-[2]"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <p class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  ${tx.note ? escapeHtml(tx.note) : escapeHtml(cat.name)}
+                </p>
+                ${(tx.tags || []).map(tag => `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-medium">#${escapeHtml(tag)}</span>`).join('')}
+              </div>
+              <p class="text-xs text-slate-400 truncate mt-0.5">
+                ${tx.type === 'transfer' && toAcc ? `${escapeHtml(acc.name)} → ${escapeHtml(toAcc.name)}` : `${escapeHtml(cat.name)} • ${escapeHtml(tx.member || 'Me')}`}
+              </p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-sm font-bold tabular-nums ${amountColor}">
+              ${prefix}${formatMoney(tx.amount, acc.currency)}
+            </p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(acc.name)}</p>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderLedgerCalendarContent(monthTxs) {
+      const [y, m] = ui.selectedMonth.split('-').map(Number);
+      const firstWeekday = new Date(y, m - 1, 1).getDay();
+      const daysInMonth = new Date(y, m, 0).getDate();
+
+      const dailyTotals = {};
+      monthTxs.forEach(tx => {
+        if (!dailyTotals[tx.date]) dailyTotals[tx.date] = { exp: 0, inc: 0 };
+        const val = convertToBase(tx.amount, getAccountById(tx.accountId).currency);
+        if (tx.type === 'expense') dailyTotals[tx.date].exp += val;
+        if (tx.type === 'income') dailyTotals[tx.date].inc += val;
+      });
+
+      const totalExp = Object.values(dailyTotals).reduce((s, d) => s + d.exp, 0);
+      const totalInc = Object.values(dailyTotals).reduce((s, d) => s + d.inc, 0);
+      const totalNet = totalInc - totalExp;
+
+      const selectedDayTxs = monthTxs.filter(t => t.date === ui.selectedCalendarDay);
+
+      let cells = '';
+      for (let i = 0; i < firstWeekday; i++) {
+        cells += `<div class="h-12"></div>`;
+      }
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dStr = `${ui.selectedMonth}-${String(day).padStart(2, '0')}`;
+        const isSelected = dStr === ui.selectedCalendarDay;
+        const info = dailyTotals[dStr];
+        const isWeekend = (firstWeekday + day - 1) % 7 === 0 || (firstWeekday + day - 1) % 7 === 6;
+
+        let badgeVal = null;
+        let badgeColor = 'bg-emerald-500';
+        if (info) {
+          if (ui.calendarSummaryTab === 'expenses' && info.exp > 0) {
+            badgeVal = Math.round(info.exp);
+            badgeColor = 'bg-rose-500';
+          } else if (ui.calendarSummaryTab === 'income' && info.inc > 0) {
+            badgeVal = Math.round(info.inc);
+            badgeColor = 'bg-emerald-500';
+          } else if (ui.calendarSummaryTab === 'total' && (info.inc > 0 || info.exp > 0)) {
+            const net = Math.round(info.inc - info.exp);
+            badgeVal = net;
+            badgeColor = net >= 0 ? 'bg-emerald-500' : 'bg-rose-500';
+          }
+        }
+
+        cells += `
+          <button onclick="selectCalendarDay('${dStr}')" class="h-12 rounded-xl flex flex-col items-center justify-center relative transition-all ${
+            isSelected
+              ? 'bg-brand-600 text-white shadow-sm font-bold'
+              : 'hover:bg-slate-100 dark:hover:bg-slate-700/50 ' + (isWeekend ? 'text-rose-500' : 'text-slate-700 dark:text-slate-200')
+          }">
+            <span class="text-xs tabular-nums">${day}</span>
+            ${badgeVal !== null ? `
+              <span class="mt-0.5 px-1 rounded text-[9px] font-semibold leading-tight text-white tabular-nums max-w-[42px] truncate ${isSelected ? 'bg-white/25' : badgeColor}">
+                ${badgeVal}
+              </span>
+            ` : '<span class="h-3"></span>'}
+          </button>
+        `;
+      }
+
+      return `
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold">${formatMonthLabel(ui.selectedMonth)}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-600 text-white">Month</span>
+            </div>
+            <button onclick="changeMonth(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-7 text-center text-[11px] font-semibold mb-1.5">
+            <span class="text-rose-500">Sun</span>
+            <span class="text-slate-400">Mon</span>
+            <span class="text-slate-400">Tue</span>
+            <span class="text-slate-400">Wed</span>
+            <span class="text-slate-400">Thu</span>
+            <span class="text-slate-400">Fri</span>
+            <span class="text-rose-500">Sat</span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1">
+            ${cells}
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/70">
+            <div class="flex justify-center mb-3">
+              <div class="inline-flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl text-xs font-medium">
+                ${['expenses', 'income', 'total'].map(tab => `
+                  <button onclick="ui.calendarSummaryTab='${tab}'; render();" class="px-3 py-1 rounded-lg capitalize transition-all ${
+                    ui.calendarSummaryTab === tab
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold'
+                      : 'text-slate-500'
+                  }">${tab}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 text-center gap-2">
+              <div>
+                <p class="text-xs font-bold tabular-nums ${totalNet < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatMoney(totalNet)}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Total</p>
+              </div>
+              <div>
+                <p class="text-xs font-bold tabular-nums text-emerald-500">${formatMoney(totalInc)}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Income</p>
+              </div>
+              <div>
+                <p class="text-xs font-bold tabular-nums text-rose-500">${formatMoney(totalExp)}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Expense</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>${formatDayHeader(ui.selectedCalendarDay)}</span>
+            <span>${selectedDayTxs.length} items</span>
+          </div>
+          ${selectedDayTxs.length === 0 ? `
+            <p class="py-8 text-center text-xs text-slate-400">No entries recorded on this date.</p>
+          ` : `
+            <div class="divide-y divide-slate-100 dark:divide-slate-700/60">
+              ${selectedDayTxs.map(tx => renderTransactionRow(tx)).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * VIEW 2: WALLET & MULTI-CURRENCY ASSETS
+     * ============================================================================
+     */
+
+    function renderWalletView() {
+      let totalAssets = 0;
+      let totalDebt = 0;
+
+      state.accounts.forEach(acc => {
+        if (acc.status === 'unused') return;
+        const valBase = convertToBase(acc.balance, acc.currency);
+        if (acc.status === 'used') {
+          if (valBase >= 0) totalAssets += valBase;
+          else totalDebt += Math.abs(valBase);
+        }
+      });
+
+      const netWorth = totalAssets - totalDebt;
+
+      const groups = {};
+      state.accounts.filter(a => a.status !== 'unused').forEach(acc => {
+        if (!groups[acc.group]) groups[acc.group] = [];
+        groups[acc.group].push(acc);
+      });
+
+      return `
+        <div class="bg-gradient-to-b from-brand-700 to-brand-600 dark:from-slate-800 dark:to-slate-900 text-white pt-5 pb-14 px-5 rounded-b-3xl">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="switchTab('ledger')" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center">
+              <i data-lucide="book-open" class="w-4 h-4"></i>
+            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="togglePrivacyMode()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Toggle Privacy">
+                <i data-lucide="${state.privacyMode ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+              </button>
+              <button onclick="openCurrencyModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Currency & Rates">
+                <i data-lucide="circle-dollar-sign" class="w-4 h-4"></i>
+              </button>
+              <button onclick="openAccountManagerModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Manage Accounts">
+                <i data-lucide="list-plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <h1 class="text-2xl font-bold tracking-tight mb-3">Wallet</h1>
+          <p class="text-xs text-white/75 font-medium">Net Worth (${state.baseCurrency})</p>
+          <p class="text-3xl font-bold tabular-nums tracking-tight mt-0.5">${formatMoney(netWorth)}</p>
+
+          <div class="grid grid-cols-2 gap-4 mt-4 pt-3 border-t border-white/15 text-xs">
+            <div>
+              <p class="text-white/70">Assets</p>
+              <p class="text-sm font-bold tabular-nums mt-0.5">${formatMoney(totalAssets)}</p>
+            </div>
+            <div>
+              <p class="text-white/70">Debt</p>
+              <p class="text-sm font-bold tabular-nums mt-0.5">${formatMoney(totalDebt)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 -mt-8 relative z-10 space-y-3.5">
+          ${Object.keys(groups).length === 0 ? `
+            <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-700/70 shadow-sm">
+              <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-700/70 mx-auto flex items-center justify-center text-slate-400 mb-3">
+                <i data-lucide="wallet" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">No active accounts</p>
+              <p class="text-xs text-slate-400 mt-1">Add an account below to start tracking your balances.</p>
+            </div>
+          ` : Object.entries(groups).map(([groupName, accList]) => {
+            const groupTotalBase = accList.reduce((sum, a) => sum + convertToBase(a.balance, a.currency), 0);
+            return `
+              <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 overflow-hidden shadow-sm">
+                <div class="px-4 py-2.5 bg-slate-50/90 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs">
+                  <span class="font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(groupName)}</span>
+                  <span class="font-medium tabular-nums text-slate-500 dark:text-slate-400">Assets: ${formatMoney(groupTotalBase)}</span>
+                </div>
+                <div class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                  ${accList.map(acc => {
+                    const rate = state.exchangeRates[acc.currency] ?? 1;
+                    return `
+                      <button onclick="openEditAccountModal('${acc.id}')" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors text-left">
+                        <div class="flex items-center gap-3">
+                          <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-700 dark:text-brand-200 flex items-center justify-center">
+                            <i data-lucide="${acc.icon || 'wallet'}" class="w-5 h-5 stroke-[1.85]"></i>
+                          </div>
+                          <div>
+                            <p class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(acc.name)}</p>
+                            ${acc.status === 'not_in_assets' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-medium">Excluded from Net Worth</span>' : ''}
+                          </div>
+                        </div>
+                        <div class="text-right">
+                          <p class="text-sm font-bold tabular-nums text-slate-900 dark:text-white">${formatMoney(acc.balance, acc.currency)}</p>
+                          <p class="text-[11px] font-mono text-slate-400 mt-0.5">${acc.currency}(${rate})</p>
+                        </div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+
+          <button onclick="openAddAccountModal()" class="w-full py-3.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800/60 transition-colors flex items-center justify-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Add Account</span>
+          </button>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * VIEW 3: CHARTS & ANALYTICS
+     * ============================================================================
+     */
+
+    function renderChartsView() {
+      const subTabs = [
+        { id: 'expenses', label: 'Expenses' },
+        { id: 'income', label: 'Income' },
+        { id: 'budget', label: 'Budget' },
+        { id: 'trend', label: 'I/E Trend' },
+        { id: 'assets', label: 'Assets' }
+      ];
+
+      return `
+        <div class="bg-gradient-to-b from-brand-700 to-brand-600 dark:from-slate-800 dark:to-slate-900 text-white pt-5 pb-6 px-5 rounded-b-3xl">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-lg font-bold tracking-tight">Charts</span>
+            <div class="flex items-center gap-1.5 bg-white/10 rounded-xl px-2 py-1 text-xs font-semibold">
+              <button onclick="changeMonth(-1)" class="p-1 hover:bg-white/10 rounded-lg">
+                <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+              </button>
+              <span class="tabular-nums px-1">${ui.selectedMonth.replace('-', '/')}</span>
+              <button onclick="changeMonth(1)" class="p-1 hover:bg-white/10 rounded-lg">
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${subTabs.map(t => `
+              <button onclick="setChartSubTab('${t.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                ui.chartSubTab === t.id
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'bg-white/10 text-white/80 hover:bg-white/20'
+              }">${t.label}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="p-4 space-y-4">
+          ${ui.chartSubTab === 'expenses' ? renderDonutAnalytics('expense') : ''}
+          ${ui.chartSubTab === 'income' ? renderDonutAnalytics('income') : ''}
+          ${ui.chartSubTab === 'budget' ? renderBudgetAnalytics() : ''}
+          ${ui.chartSubTab === 'trend' ? renderTrendAnalytics() : ''}
+          ${ui.chartSubTab === 'assets' ? renderAssetsAnalytics() : ''}
+        </div>
+      `;
+    }
+
+    function renderDonutAnalytics(type) {
+      const monthTxs = getLedgerTransactions(ui.selectedMonth).filter(t => t.type === type);
+      const map = {};
+      let grandTotal = 0;
+
+      monthTxs.forEach(tx => {
+        const acc = getAccountById(tx.accountId);
+        const val = convertToBase(tx.amount, acc.currency);
+        grandTotal += val;
+
+        let key = tx.categoryId;
+        let label = findCategory(type, tx.categoryId).name;
+        let icon = findCategory(type, tx.categoryId).icon;
+        let color = findCategory(type, tx.categoryId).color;
+
+        if (ui.chartDimension === 'account') {
+          key = acc.id;
+          label = acc.name;
+          icon = acc.icon || 'wallet';
+          color = acc.id === 'acc_wallet' ? '#3b82f6' : '#10b981';
+        } else if (ui.chartDimension === 'member') {
+          key = tx.member || 'Me';
+          label = tx.member || 'Me';
+          icon = 'user';
+          color = '#6366f1';
+        }
+
+        if (!map[key]) map[key] = { key, label, icon, color, total: 0 };
+        map[key].total += val;
+      });
+
+      const items = Object.values(map).sort((a, b) => b.total - a.total);
+
+      const radius = 64;
+      const circumference = 2 * Math.PI * radius;
+      let cumulativePercent = 0;
+
+      const slicesSvg = items.map(item => {
+        const pct = grandTotal > 0 ? item.total / grandTotal : 0;
+        const strokeDasharray = `${(pct * circumference).toFixed(2)} ${circumference.toFixed(2)}`;
+        const strokeDashoffset = (-cumulativePercent * circumference).toFixed(2);
+        cumulativePercent += pct;
+        return `
+          <circle cx="90" cy="90" r="${radius}" fill="transparent"
+            stroke="${item.color}" stroke-width="24"
+            stroke-dasharray="${strokeDasharray}"
+            stroke-dashoffset="${strokeDashoffset}"
+            transform="rotate(-90 90 90)"
+            class="transition-all duration-300" />
+        `;
+      }).join('');
+
+      return `
+        <div class="flex justify-center">
+          <div class="inline-flex bg-white dark:bg-slate-800 p-1 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 text-xs font-medium shadow-xs">
+            ${['category', 'account', 'member'].map(dim => `
+              <button onclick="setChartDimension('${dim}')" class="px-4 py-1.5 rounded-xl capitalize transition-all ${
+                ui.chartDimension === dim
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold'
+                  : 'text-slate-500'
+              }">${dim}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        ${items.length === 0 ? `
+          <div class="bg-white dark:bg-slate-800/80 rounded-2xl p-12 text-center border border-slate-200/70 dark:border-slate-700/60">
+            <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-700/70 mx-auto flex items-center justify-center text-slate-400 mb-3">
+              <i data-lucide="pie-chart" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No ${type} transactions in this period</p>
+          </div>
+        ` : `
+          <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-xs flex flex-col items-center">
+            <div class="relative w-48 h-48 flex items-center justify-center">
+              <svg viewBox="0 0 180 180" class="w-full h-full">
+                <circle cx="90" cy="90" r="${radius}" fill="transparent" stroke="currentColor" class="text-slate-100 dark:text-slate-700" stroke-width="24" />
+                ${slicesSvg}
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                <span class="text-[11px] font-medium text-slate-400">Total ${type === 'expense' ? 'Expenses' : 'Income'}</span>
+                <span class="text-base font-bold tabular-nums mt-0.5 ${type === 'expense' ? 'text-rose-500' : 'text-emerald-500'}">
+                  ${formatMoney(grandTotal)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+            ${items.map(item => {
+              const pct = grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0;
+              return `
+                <div class="px-4 py-3 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${item.color}"></span>
+                    <div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700/70 flex items-center justify-center shrink-0">
+                      <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="font-semibold truncate">${escapeHtml(item.label)}</span>
+                        <span class="text-slate-400 tabular-nums ml-2">${pct}%</span>
+                      </div>
+                      <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full" style="width: ${pct}%; background-color: ${item.color}"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="text-xs font-bold tabular-nums shrink-0 ml-2">${formatMoney(item.total)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function renderBudgetAnalytics() {
+      const monthTxs = getLedgerTransactions(ui.selectedMonth).filter(t => t.type === 'expense');
+
+      return `
+        ${state.budgets.length === 0 ? `
+          <div class="bg-white dark:bg-slate-800/80 rounded-2xl p-10 text-center border border-slate-200/70 dark:border-slate-700/60 space-y-3">
+            <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-700/70 mx-auto flex items-center justify-center text-slate-400">
+              <i data-lucide="target" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <p class="text-sm font-semibold">No budget yet</p>
+              <p class="text-xs text-slate-400 mt-1">Set monthly spending limits to keep expenses on track.</p>
+            </div>
+            <button onclick="openBudgetModal()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors">
+              Create your first budget
+            </button>
+          </div>
+        ` : `
+          <div class="space-y-3">
+            ${state.budgets.map(b => {
+              const cat = b.categoryId === 'all'
+                ? { name: 'Total Monthly Budget', icon: 'layers', color: '#5d737e' }
+                : findCategory('expense', b.categoryId);
+              const spent = monthTxs
+                .filter(t => b.categoryId === 'all' || t.categoryId === b.categoryId)
+                .reduce((s, t) => s + convertToBase(t.amount, getAccountById(t.accountId).currency), 0);
+              const pct = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
+              const remaining = b.limit - spent;
+              const barColor = spent > b.limit ? 'bg-rose-500' : (pct > 80 ? 'bg-amber-500' : 'bg-emerald-500');
+
+              return `
+                <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-700/70 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
+                        <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+                      </div>
+                      <div>
+                        <p class="text-sm font-semibold">${escapeHtml(cat.name)}</p>
+                        <p class="text-[11px] text-slate-400 tabular-nums">Limit: ${formatMoney(b.limit)}</p>
+                      </div>
+                    </div>
+                    <button onclick="deleteBudget('${b.id}')" class="text-slate-400 hover:text-rose-500 p-1">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+
+                  <div class="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div class="h-full ${barColor} rounded-full transition-all" style="width: ${pct}%"></div>
+                  </div>
+
+                  <div class="flex items-center justify-between text-xs tabular-nums">
+                    <span class="text-slate-500">Spent: <strong class="text-slate-800 dark:text-slate-200">${formatMoney(spent)}</strong> (${pct}%)</span>
+                    <span class="${remaining < 0 ? 'text-rose-500 font-semibold' : 'text-emerald-500 font-medium'}">
+                      ${remaining < 0 ? 'Over ' + formatMoney(Math.abs(remaining)) : 'Left ' + formatMoney(remaining)}
+                    </span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            <button onclick="openBudgetModal()" class="w-full py-3 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 hover:bg-white dark:hover:bg-slate-800 transition-colors">
+              + Add Budget
+            </button>
+          </div>
+        `}
+      `;
+    }
+
+    function renderTrendAnalytics() {
+      const monthTxs = getLedgerTransactions(ui.selectedMonth);
+      const [y, m] = ui.selectedMonth.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+
+      const dailyMap = {};
+      let sumInc = 0;
+      let sumExp = 0;
+
+      monthTxs.forEach(tx => {
+        if (tx.type === 'transfer') return;
+        if (!dailyMap[tx.date]) dailyMap[tx.date] = { date: tx.date, inc: 0, exp: 0 };
+        const val = convertToBase(tx.amount, getAccountById(tx.accountId).currency);
+        if (tx.type === 'income') {
+          dailyMap[tx.date].inc += val;
+          sumInc += val;
+        } else {
+          dailyMap[tx.date].exp += val;
+          sumExp += val;
+        }
+      });
+
+      const expSeries = [];
+      const incSeries = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${ui.selectedMonth}-${String(d).padStart(2, '0')}`;
+        expSeries.push(dailyMap[key]?.exp || 0);
+        incSeries.push(dailyMap[key]?.inc || 0);
+      }
+
+      const maxVal = Math.max(100, ...expSeries, ...incSeries);
+      const toPoints = (arr) => arr.map((v, i) => {
+        const x = 10 + (i / Math.max(1, daysInMonth - 1)) * 280;
+        const yPos = 110 - (v / maxVal) * 95;
+        return `${x.toFixed(1)},${yPos.toFixed(1)}`;
+      }).join(' ');
+
+      const activeDays = Object.values(dailyMap).sort((a, b) => b.date.localeCompare(a.date));
+
+      return `
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+          <div class="flex items-center gap-2 text-[11px] font-semibold">
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              Income ${formatMoney(sumInc / daysInMonth)}/d
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              Expenses ${formatMoney(sumExp / daysInMonth)}/d
+            </span>
+          </div>
+
+          <svg viewBox="0 0 300 125" class="w-full h-36 overflow-visible">
+            <line x1="10" y1="110" x2="290" y2="110" stroke="currentColor" class="text-slate-200 dark:text-slate-700" stroke-width="1" />
+            <line x1="10" y1="62" x2="290" y2="62" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="1" stroke-dasharray="3,3" />
+            <polyline fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${toPoints(incSeries)}" />
+            <polyline fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${toPoints(expSeries)}" />
+          </svg>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 overflow-hidden text-xs">
+          <div class="grid grid-cols-4 px-4 py-2.5 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-400 border-b border-slate-100 dark:border-slate-700/70">
+            <span>Date</span>
+            <span class="text-right">Income</span>
+            <span class="text-right">Expenses</span>
+            <span class="text-right">Total</span>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-700/60 tabular-nums">
+            <div class="grid grid-cols-4 px-4 py-3 font-bold bg-slate-50/40 dark:bg-slate-800/40">
+              <span>Total</span>
+              <span class="text-right text-emerald-500">${formatMoney(sumInc)}</span>
+              <span class="text-right text-rose-500">${formatMoney(sumExp)}</span>
+              <span class="text-right ${sumInc - sumExp < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatMoney(sumInc - sumExp)}</span>
+            </div>
+            ${activeDays.map(d => {
+              const net = d.inc - d.exp;
+              return `
+                <div class="grid grid-cols-4 px-4 py-2.5">
+                  <span class="font-medium text-slate-600 dark:text-slate-300">${d.date.slice(5).replace('-', '/')}</span>
+                  <span class="text-right text-emerald-500">${formatMoney(d.inc)}</span>
+                  <span class="text-right text-rose-500">${formatMoney(d.exp)}</span>
+                  <span class="text-right font-semibold ${net < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatMoney(net)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAssetsAnalytics() {
+      const currentNetWorth = state.accounts
+        .filter(a => a.status === 'used')
+        .reduce((s, a) => s + convertToBase(a.balance, a.currency), 0);
+
+      const monthTxs = getLedgerTransactions(ui.selectedMonth);
+      const dates = [...new Set(monthTxs.map(t => t.date))].sort((a, b) => b.localeCompare(a));
+
+      let running = currentNetWorth;
+      const historyRows = dates.map(date => {
+        const dayTxs = monthTxs.filter(t => t.date === date && t.type !== 'transfer');
+        const dayDelta = dayTxs.reduce((s, t) => {
+          const v = convertToBase(t.amount, getAccountById(t.accountId).currency);
+          return s + (t.type === 'income' ? v : -v);
+        }, 0);
+        const row = { date, delta: dayDelta, balance: running };
+        running -= dayDelta;
+        return row;
+      });
+
+      const chartRows = [...historyRows].reverse();
+      const values = chartRows.length > 0 ? chartRows.map(r => r.balance) : [0, currentNetWorth];
+      const maxVal = Math.max(100, ...values);
+      const minVal = Math.min(0, ...values);
+      const span = Math.max(1, maxVal - minVal);
+
+      const pts = values.map((v, i) => {
+        const x = 10 + (i / Math.max(1, values.length - 1)) * 280;
+        const yPos = 105 - ((v - minVal) / span) * 85;
+        return `${x.toFixed(1)},${yPos.toFixed(1)}`;
+      }).join(' ');
+
+      return `
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-400">Net Worth Trajectory</span>
+            <span class="text-sm font-bold tabular-nums text-emerald-500">${formatMoney(currentNetWorth)}</span>
+          </div>
+          <svg viewBox="0 0 300 120" class="w-full h-36 overflow-visible">
+            <defs>
+              <linearGradient id="assetGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
+            <polygon points="10,110 ${pts} 290,110" fill="url(#assetGrad)" />
+            <polyline fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+          </svg>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 overflow-hidden text-xs">
+          <div class="grid grid-cols-3 px-4 py-2.5 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-400 border-b border-slate-100 dark:border-slate-700/70">
+            <span>Date</span>
+            <span class="text-right">Income/Expense</span>
+            <span class="text-right">Balance</span>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-700/60 tabular-nums">
+            <div class="grid grid-cols-3 px-4 py-3 font-bold bg-slate-50/40 dark:bg-slate-800/40">
+              <span>Total</span>
+              <span class="text-right text-emerald-500">${formatMoney(currentNetWorth)}</span>
+              <span class="text-right text-emerald-500">${formatMoney(currentNetWorth)}</span>
+            </div>
+            ${historyRows.map(r => `
+              <div class="grid grid-cols-3 px-4 py-2.5">
+                <span class="font-medium text-slate-600 dark:text-slate-300">${r.date.slice(5).replace('-', '/')}</span>
+                <span class="text-right ${r.delta < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatMoney(r.delta, state.baseCurrency, r.delta > 0)}</span>
+                <span class="text-right font-semibold text-emerald-500">${formatMoney(r.balance)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * VIEW 4: MORE (SETTINGS, CURRENCY, ACCOUNTS, BACKUP)
+     * ============================================================================
+     */
+
+    function renderMoreView() {
+      return `
+        <div class="bg-gradient-to-b from-brand-700 to-brand-600 dark:from-slate-800 dark:to-slate-900 text-white pt-6 pb-10 px-5 rounded-b-3xl">
+          <h1 class="text-2xl font-bold tracking-tight">More</h1>
+          <p class="text-xs text-white/75 mt-1">Minimalist Personal Finance & Multi-Currency Ledger</p>
+        </div>
+
+        <div class="px-4 -mt-5 relative z-10 space-y-3.5">
+          <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden shadow-xs">
+            <button onclick="openAccountManagerModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-200 flex items-center justify-center">
+                  <i data-lucide="credit-card" class="w-4 h-4"></i>
+                </div>
+                <div class="text-left">
+                  <p class="text-sm font-semibold">Account Management</p>
+                  <p class="text-xs text-slate-400">${state.accounts.length} accounts configured</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <button onclick="openCurrencyModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="globe" class="w-4 h-4"></i>
+                </div>
+                <div class="text-left">
+                  <p class="text-sm font-semibold">Currency & Exchange Rate</p>
+                  <p class="text-xs text-slate-400">Base: ${state.baseCurrency} • Multi-currency active</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+          </div>
+
+          <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden shadow-xs">
+            <div class="px-4 py-3.5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
+                  <i data-lucide="moon" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-semibold">Dark Mode</p>
+                  <p class="text-xs text-slate-400">Minimalist low-glare interface</p>
+                </div>
+              </div>
+              <button onclick="toggleDarkMode()" class="w-11 h-6 rounded-full transition-colors p-0.5 ${state.darkMode ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}">
+                <div class="w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${state.darkMode ? 'translate-x-5' : 'translate-x-0'}"></div>
+              </button>
+            </div>
+
+            <div class="px-4 py-3.5 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
+                  <i data-lucide="eye-off" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-semibold">Privacy Mode</p>
+                  <p class="text-xs text-slate-400">Mask balances on screen</p>
+                </div>
+              </div>
+              <button onclick="togglePrivacyMode()" class="w-11 h-6 rounded-full transition-colors p-0.5 ${state.privacyMode ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}">
+                <div class="w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${state.privacyMode ? 'translate-x-5' : 'translate-x-0'}"></div>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden shadow-xs">
+            <button onclick="exportDataJson()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                </div>
+                <div class="text-left">
+                  <p class="text-sm font-semibold">Export Backup (JSON)</p>
+                  <p class="text-xs text-slate-400">Download portable data file</p>
+                </div>
+              </div>
+            </button>
+
+            <label class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors cursor-pointer">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                </div>
+                <div class="text-left">
+                  <p class="text-sm font-semibold">Import Backup (JSON)</p>
+                  <p class="text-xs text-slate-400">Restore from previously saved file</p>
+                </div>
+              </div>
+              <input type="file" accept=".json" onchange="importDataJson(event)" class="hidden" />
+            </label>
+
+            <button onclick="confirmClearAllData()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </div>
+                <div class="text-left">
+                  <p class="text-sm font-semibold text-rose-600">Reset All Data</p>
+                  <p class="text-xs text-slate-400">Clear all transactions & reset account balances to 0</p>
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * INTERACTIVE MODALS: TRANSACTION ENTRY + CALCULATOR KEYPAD
+     * ============================================================================
+     */
+
+    let txForm = {
+      editId: null,
+      type: 'expense',
+      categoryId: 'food',
+      accountId: 'acc_wallet',
+      toAccountId: '',
+      expression: '0',
+      note: '',
+      date: todayStr,
+      tags: ''
+    };
+
+    function openTransactionModal(editId = null) {
+      if (state.accounts.length === 0) {
+        showToast('Tambahkan akun terlebih dahulu', 'error');
+        openAddAccountModal();
+        return;
+      }
+
+      if (editId) {
+        const existing = state.transactions.find(t => t.id === editId);
+        if (existing) {
+          txForm = {
+            editId: existing.id,
+            type: existing.type,
+            categoryId: existing.categoryId,
+            accountId: existing.accountId,
+            toAccountId: existing.toAccountId || (state.accounts.find(a => a.id !== existing.accountId)?.id || ''),
+            expression: String(existing.amount),
+            note: existing.note || '',
+            date: existing.date,
+            tags: (existing.tags || []).join(', ')
+          };
+        }
+      } else {
+        const lastOk = state.accounts.some(a => a.id === state.lastAccountId);
+        const defaultAcc = lastOk ? state.lastAccountId : (state.accounts[0]?.id || '');
+        const secondAcc = state.accounts.find(a => a.id !== defaultAcc)?.id || defaultAcc;
+        txForm = {
+          editId: null,
+          type: 'expense',
+          categoryId: 'food',
+          accountId: defaultAcc,
+          toAccountId: secondAcc,
+          expression: '0',
+          note: '',
+          date: ui.ledgerMode === 'calendar' ? ui.selectedCalendarDay : todayStr,
+          tags: ''
+        };
+      }
+      renderTransactionModal();
+    }
+
+    function renderTransactionModal(keepScroll = true) {
+      const modal = document.getElementById('modal-root');
+      const prevScrollEl = modal.querySelector('.tx-scroll');
+      const prevScroll = keepScroll && prevScrollEl ? prevScrollEl.scrollTop : 0;
+      modal.classList.remove('hidden');
+
+      const fromAcc = getAccountById(txForm.accountId);
+      const toAcc = getAccountById(txForm.toAccountId);
+      const evaluated = evaluateExpression(txForm.expression);
+      const hasOperator = /[+\-*/]/.test(txForm.expression.slice(1));
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 flex flex-col justify-end sm:justify-center sm:p-4">
+          <div class="w-full max-w-md mx-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[94vh] animate-slide-up">
+
+            <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <button onclick="closeModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+
+              <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-full text-xs font-semibold">
+                ${['expense', 'income', 'transfer'].map(t => `
+                  <button onclick="setTxType('${t}')" class="px-3.5 py-1.5 rounded-full capitalize transition-all ${
+                    txForm.type === t
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  }">${t}</button>
+                `).join('')}
+              </div>
+
+              ${txForm.editId ? `
+                <button onclick="deleteTransaction('${txForm.editId}')" class="p-2 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500" title="Delete Entry">
+                  <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </button>
+              ` : `
+                <button onclick="saveTransaction()" class="p-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-600">
+                  <i data-lucide="check" class="w-5 h-5"></i>
+                </button>
+              `}
+            </div>
+
+            <div class="tx-scroll flex-1 overflow-y-auto p-4 no-scrollbar">
+              ${txForm.type === 'transfer' ? `
+                <div class="py-6 flex items-center justify-around gap-3">
+                  <div class="flex-1 text-center">
+                    <p class="text-[11px] font-medium text-slate-400 mb-2">From Account</p>
+                    <select onchange="setTxAccount(this.value)" class="w-full px-3 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-center border border-slate-200/70 dark:border-slate-700">
+                      ${state.accounts.map(a => `<option value="${a.id}" ${a.id === txForm.accountId ? 'selected' : ''}>${escapeHtml(a.name)} (${a.currency})</option>`).join('')}
+                    </select>
+                    <p class="text-xs font-bold tabular-nums text-rose-500 mt-2">-${formatMoney(evaluated, fromAcc.currency)}</p>
+                  </div>
+
+                  <div class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 shrink-0 mt-4">
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                  </div>
+
+                  <div class="flex-1 text-center">
+                    <p class="text-[11px] font-medium text-slate-400 mb-2">To Account</p>
+                    <select onchange="txForm.toAccountId=this.value; renderTransactionModal();" class="w-full px-3 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-center border border-slate-200/70 dark:border-slate-700">
+                      ${state.accounts.map(a => `<option value="${a.id}" ${a.id === txForm.toAccountId ? 'selected' : ''}>${escapeHtml(a.name)} (${a.currency})</option>`).join('')}
+                    </select>
+                    <p class="text-xs font-bold tabular-nums text-emerald-500 mt-2">
+                      +${formatMoney(convertCurrency(evaluated, fromAcc.currency, toAcc.currency), toAcc.currency)}
+                    </p>
+                  </div>
+                </div>
+              ` : `
+                <div class="grid grid-cols-4 gap-2.5">
+                  ${(CATEGORIES[txForm.type] || []).map(cat => {
+                    const selected = txForm.categoryId === cat.id;
+                    return `
+                      <button onclick="txForm.categoryId='${cat.id}'; renderTransactionModal();" class="p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 border transition-all ${
+                        selected
+                          ? 'border-brand-600 bg-brand-50 dark:bg-brand-900/30 shadow-xs'
+                          : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                      }">
+                        <div class="w-10 h-10 rounded-xl ${cat.bg} flex items-center justify-center">
+                          <i data-lucide="${cat.icon}" class="w-4 h-4 stroke-[2]"></i>
+                        </div>
+                        <span class="text-[11px] font-medium truncate w-full text-center ${selected ? 'font-bold text-brand-700 dark:text-white' : 'text-slate-600 dark:text-slate-400'}">
+                          ${escapeHtml(cat.name)}
+                        </span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+
+            <div class="bg-slate-100 dark:bg-slate-800/95 p-3 rounded-t-3xl border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border border-slate-200/70 dark:border-slate-700/70">
+                <input type="text" value="${escapeHtml(txForm.note)}" oninput="txForm.note=this.value" placeholder="Note..."
+                  class="bg-transparent text-xs font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none flex-1 min-w-0" />
+                <div class="text-right shrink-0">
+                  <span class="text-[10px] font-mono text-slate-400 mr-1">${escapeHtml(fromAcc.name)}(${fromAcc.currency})</span>
+                  <span class="text-lg font-bold tabular-nums text-slate-900 dark:text-white">${escapeHtml(txForm.expression)}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <select onchange="setTxAccount(this.value)" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-[11px] font-semibold border border-slate-200/70 dark:border-slate-700 truncate max-w-[115px]">
+                  ${state.accounts.map(a => `<option value="${a.id}" ${a.id === txForm.accountId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
+                </select>
+                <input type="date" value="${txForm.date}" onchange="txForm.date=this.value"
+                  class="px-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-[11px] font-semibold border border-slate-200/70 dark:border-slate-700" />
+                <input type="text" value="${escapeHtml(txForm.tags)}" oninput="txForm.tags=this.value" placeholder="#tag"
+                  class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-[11px] font-medium border border-slate-200/70 dark:border-slate-700 flex-1 min-w-0 focus:outline-none" />
+              </div>
+
+              <div class="grid grid-cols-4 gap-1.5 text-sm font-semibold tabular-nums">
+                <button onclick="pressCalcKey('/')" class="py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">÷</button>
+                <button onclick="pressCalcKey('7')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">7</button>
+                <button onclick="pressCalcKey('8')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">8</button>
+                <button onclick="pressCalcKey('9')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">9</button>
+
+                <button onclick="pressCalcKey('*')" class="py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">×</button>
+                <button onclick="pressCalcKey('4')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">4</button>
+                <button onclick="pressCalcKey('5')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">5</button>
+                <button onclick="pressCalcKey('6')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">6</button>
+
+                <button onclick="pressCalcKey('-')" class="py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">−</button>
+                <button onclick="pressCalcKey('1')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">1</button>
+                <button onclick="pressCalcKey('2')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">2</button>
+                <button onclick="pressCalcKey('3')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">3</button>
+
+                <button onclick="pressCalcKey('+')" class="py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600">+</button>
+                <button onclick="pressCalcKey('.')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">.</button>
+                <button onclick="pressCalcKey('0')" class="py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 shadow-2xs">0</button>
+                <button onclick="pressCalcKey('DEL')" class="py-2.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <i data-lucide="delete" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <button onclick="${hasOperator ? 'resolveCalc()' : 'saveTransaction()'}"
+                class="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold tracking-wide uppercase shadow-sm transition-colors flex items-center justify-center gap-2">
+                <span>${hasOperator ? '= Calculate (' + evaluated + ')' : (txForm.editId ? 'Update Transaction' : 'Save Transaction')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+      const newScrollEl = modal.querySelector('.tx-scroll');
+      if (newScrollEl && prevScroll) newScrollEl.scrollTop = prevScroll;
+    }
+
+    function setTxType(type) {
+      txForm.type = type;
+      if (type === 'expense') txForm.categoryId = 'food';
+      else if (type === 'income') txForm.categoryId = 'salary';
+      else txForm.categoryId = 'transfer';
+      renderTransactionModal(false);
+    }
+
+    // Akun yang dipilih diingat untuk transaksi berikutnya (tidak selalu kembali ke default).
+    function setTxAccount(id) {
+      txForm.accountId = id;
+      state.lastAccountId = id;
+      saveState();
+      renderTransactionModal();
+    }
+
+    function pressCalcKey(key) {
+      let expr = txForm.expression;
+      if (key === 'DEL') {
+        expr = expr.length > 1 ? expr.slice(0, -1) : '0';
+      } else if (['+', '-', '*', '/'].includes(key)) {
+        if (['+', '-', '*', '/'].includes(expr.slice(-1))) {
+          expr = expr.slice(0, -1) + key;
+        } else {
+          expr += key;
+        }
+      } else if (key === '.') {
+        const parts = expr.split(/[+\-*/]/);
+        if (!parts[parts.length - 1].includes('.')) {
+          expr += '.';
+        }
+      } else {
+        expr = expr === '0' ? key : expr + key;
+      }
+      txForm.expression = expr;
+      renderTransactionModal();
+    }
+
+    function resolveCalc() {
+      txForm.expression = String(evaluateExpression(txForm.expression));
+      renderTransactionModal();
+    }
+
+    function saveTransaction() {
+      const amount = evaluateExpression(txForm.expression);
+      if (amount <= 0) {
+        showToast('Nominal harus lebih dari 0', 'error');
+        return;
+      }
+      if (txForm.type === 'transfer' && txForm.accountId === txForm.toAccountId) {
+        showToast('Pilih akun tujuan yang berbeda', 'error');
+        return;
+      }
+
+      if (txForm.editId) {
+        revertTransactionBalance(txForm.editId);
+        state.transactions = state.transactions.filter(t => t.id !== txForm.editId);
+      }
+
+      const parsedTags = txForm.tags
+        .split(/[\s,]+/)
+        .map(t => t.replace(/^#/, '').trim())
+        .filter(Boolean);
+
+      const newTx = {
+        id: txForm.editId || 'tx_' + Date.now(),
+        ledgerId: state.activeLedgerId,
+        type: txForm.type,
+        categoryId: txForm.categoryId,
+        accountId: txForm.accountId,
+        toAccountId: txForm.type === 'transfer' ? txForm.toAccountId : null,
+        amount,
+        note: txForm.note.trim(),
+        date: txForm.date,
+        member: 'Me',
+        tags: parsedTags
+      };
+
+      applyTransactionBalance(newTx);
+      state.transactions.unshift(newTx);
+      ui.selectedMonth = newTx.date.slice(0, 7);
+      ui.selectedCalendarDay = newTx.date;
+
+      saveState();
+      closeModal();
+      render();
+      showToast(txForm.editId ? 'Transaksi diperbarui' : 'Transaksi berhasil dicatat');
+    }
+
+    function applyTransactionBalance(tx) {
+      const acc = state.accounts.find(a => a.id === tx.accountId);
+      if (!acc) return;
+      if (tx.type === 'expense') {
+        acc.balance = Math.round((acc.balance - tx.amount) * 100) / 100;
+      } else if (tx.type === 'income') {
+        acc.balance = Math.round((acc.balance + tx.amount) * 100) / 100;
+      } else if (tx.type === 'transfer' && tx.toAccountId) {
+        acc.balance = Math.round((acc.balance - tx.amount) * 100) / 100;
+        const toAcc = state.accounts.find(a => a.id === tx.toAccountId);
+        if (toAcc) {
+          const converted = convertCurrency(tx.amount, acc.currency, toAcc.currency);
+          toAcc.balance = Math.round((toAcc.balance + converted) * 100) / 100;
+        }
+      }
+    }
+
+    function revertTransactionBalance(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      const acc = state.accounts.find(a => a.id === tx.accountId);
+      if (!acc) return;
+      if (tx.type === 'expense') {
+        acc.balance = Math.round((acc.balance + tx.amount) * 100) / 100;
+      } else if (tx.type === 'income') {
+        acc.balance = Math.round((acc.balance - tx.amount) * 100) / 100;
+      } else if (tx.type === 'transfer' && tx.toAccountId) {
+        acc.balance = Math.round((acc.balance + tx.amount) * 100) / 100;
+        const toAcc = state.accounts.find(a => a.id === tx.toAccountId);
+        if (toAcc) {
+          const converted = convertCurrency(tx.amount, acc.currency, toAcc.currency);
+          toAcc.balance = Math.round((toAcc.balance - converted) * 100) / 100;
+        }
+      }
+    }
+
+    function deleteTransaction(txId) {
+      revertTransactionBalance(txId);
+      state.transactions = state.transactions.filter(t => t.id !== txId);
+      saveState();
+      closeModal();
+      render();
+      showToast('Transaksi dihapus');
+    }
+
+    /**
+     * ============================================================================
+     * SMART SEARCH MODAL
+     * ============================================================================
+     */
+
+    function openSearchModal() {
+      ui.searchQuery = '';
+      renderSearchModal();
+    }
+
+    function renderSearchModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      const q = ui.searchQuery.trim().toLowerCase();
+      let results = [];
+
+      if (q) {
+        results = getLedgerTransactions().filter(tx => {
+          const cat = findCategory(tx.type, tx.categoryId);
+          const acc = getAccountById(tx.accountId);
+
+          if (q.startsWith('>')) {
+            const min = parseFloat(q.slice(1));
+            return !isNaN(min) && tx.amount > min;
+          }
+          if (q.startsWith('<')) {
+            const max = parseFloat(q.slice(1));
+            return !isNaN(max) && tx.amount < max;
+          }
+          if (q.startsWith('#')) {
+            const tagQ = q.slice(1);
+            return (tx.tags || []).some(t => t.toLowerCase().includes(tagQ));
+          }
+          return (
+            cat.name.toLowerCase().includes(q) ||
+            (tx.note && tx.note.toLowerCase().includes(q)) ||
+            acc.name.toLowerCase().includes(q) ||
+            tx.date.includes(q) ||
+            String(tx.amount).includes(q)
+          );
+        });
+      }
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-50 dark:bg-slate-900 z-50 flex flex-col max-w-md mx-auto animate-fade-in">
+          <div class="bg-brand-700 dark:bg-slate-800 px-4 py-3.5 flex items-center gap-2.5 text-white">
+            <button onclick="closeModal()" class="p-1.5 rounded-xl hover:bg-white/10">
+              <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </button>
+            <div class="flex-1 bg-white dark:bg-slate-900 rounded-full px-3.5 py-2 flex items-center gap-2 text-slate-900 dark:text-white">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+              <input id="search-input" type="text" value="${escapeHtml(ui.searchQuery)}"
+                oninput="ui.searchQuery=this.value; renderSearchModal();"
+                placeholder="Name, amount, note, account..."
+                class="bg-transparent text-xs font-medium flex-1 focus:outline-none" />
+              ${ui.searchQuery ? `<button onclick="ui.searchQuery=''; renderSearchModal();" class="text-slate-400"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-4">
+            ${!q ? `
+              <div class="space-y-4 pt-2">
+                <p class="text-sm font-bold text-slate-800 dark:text-slate-200">Search Tips</p>
+                <div class="space-y-3 text-xs text-slate-500 dark:text-slate-400">
+                  <div class="flex items-center gap-3">
+                    <i data-lucide="search" class="w-4 h-4 text-brand-500"></i>
+                    <span>Keyword search, e.g.: <strong>food</strong></span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <i data-lucide="dollar-sign" class="w-4 h-4 text-brand-500"></i>
+                    <span>Amount search, e.g.: <strong>&gt;100</strong></span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <i data-lucide="calendar" class="w-4 h-4 text-brand-500"></i>
+                    <span>Date search, e.g.: <strong>${todayStr}</strong></span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <i data-lucide="tag" class="w-4 h-4 text-brand-500"></i>
+                    <span>Try typing <strong>#tag</strong></span>
+                  </div>
+                </div>
+              </div>
+            ` : `
+              <p class="text-xs font-medium text-slate-400 mb-3">${results.length} matching transactions</p>
+              <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+                ${results.length === 0
+                  ? `<p class="p-8 text-center text-xs text-slate-400">No results found for "${escapeHtml(ui.searchQuery)}"</p>`
+                  : results.map(tx => renderTransactionRow(tx)).join('')
+                }
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+      const inp = document.getElementById('search-input');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ACCOUNT MANAGEMENT, CURRENCY & BUDGET MODALS
+     * ============================================================================
+     */
+
+    function openAccountManagerModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-50 dark:bg-slate-900 z-50 flex flex-col max-w-md mx-auto animate-fade-in">
+          <div class="bg-brand-700 dark:bg-slate-800 px-4 py-3.5 flex items-center justify-between text-white">
+            <button onclick="closeModal(); render();" class="p-1.5 rounded-xl hover:bg-white/10">
+              <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+            <h2 class="text-base font-bold">Account Management</h2>
+            <button onclick="closeModal(); render();" class="p-1.5 rounded-xl hover:bg-white/10 text-emerald-300">
+              <i data-lucide="check" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <div class="px-4 py-2.5 bg-white dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-800 dark:bg-white inline-block"></span> Used</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Not in Assets</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border border-slate-400 inline-block"></span> Unused</span>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+            ${state.accounts.length === 0 ? `
+              <div class="bg-white dark:bg-slate-800/80 rounded-2xl p-10 text-center border border-slate-200/70 dark:border-slate-700/60">
+                <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No accounts yet</p>
+                <p class="text-xs text-slate-400 mt-1">Tap "+ Add Account" below to create one.</p>
+              </div>
+            ` : state.accounts.map(acc => `
+              <div class="bg-white dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                  <button onclick="cycleAccountStatus('${acc.id}')" class="w-6 h-6 rounded-lg flex items-center justify-center border shrink-0 transition-colors ${acc.status === 'used' ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 border-transparent' : (acc.status === 'not_in_assets' ? 'bg-amber-500 text-white border-transparent' : 'border-slate-300 dark:border-slate-600')}">
+                    ${acc.status === 'used' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : (acc.status === 'not_in_assets' ? '<i data-lucide="minus" class="w-3.5 h-3.5"></i>' : '')}
+                  </button>
+                  <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="${acc.icon || 'wallet'}" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">${escapeHtml(acc.name)}</p>
+                    <p class="text-[11px] text-slate-400 truncate">${escapeHtml(acc.group)} • ${formatMoney(acc.balance, acc.currency)}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openEditAccountModal('${acc.id}')" class="p-2 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors" title="Edit Account">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="confirmDeleteAccount('${acc.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Delete Account">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
+            <button onclick="openAddAccountModal()" class="w-full py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add Account</span>
+            </button>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function confirmDeleteAccount(accId) {
+      const acc = getAccountById(accId);
+      const relatedCount = state.transactions.filter(t => t.accountId === accId || t.toAccountId === accId).length;
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 space-y-4 animate-fade-in">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold">Delete "${escapeHtml(acc.name)}"?</h3>
+                <p class="text-xs text-slate-400">${escapeHtml(acc.group)} • ${formatMoney(acc.balance, acc.currency)}</p>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              ${relatedCount > 0
+                ? `Akun ini memiliki <strong>${relatedCount}</strong> transaksi terkait yang juga akan ikut terhapus secara permanen.`
+                : 'Akun ini akan dihapus secara permanen dari daftar Wallet Anda.'}
+            </p>
+            <div class="flex gap-2 pt-1">
+              <button onclick="openAccountManagerModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">
+                Batal
+              </button>
+              <button onclick="deleteAccount('${acc.id}')" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">
+                Hapus Akun
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function deleteAccount(accId) {
+      state.accounts = state.accounts.filter(a => a.id !== accId);
+      state.transactions = state.transactions.filter(t => t.accountId !== accId && t.toAccountId !== accId);
+      saveState();
+      showToast('Akun berhasil dihapus');
+      openAccountManagerModal();
+    }
+
+    function cycleAccountStatus(accId) {
+      const acc = state.accounts.find(a => a.id === accId);
+      if (!acc) return;
+      const order = ['used', 'not_in_assets', 'unused'];
+      acc.status = order[(order.indexOf(acc.status) + 1) % order.length];
+      saveState();
+      openAccountManagerModal();
+    }
+
+    function openAddAccountModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-4">
+          <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 space-y-4 animate-slide-up">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold">Add New Account</h3>
+              <button onclick="closeModal()" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-400 font-medium mb-1">Account Name</label>
+                <input id="new-acc-name" type="text" placeholder="e.g. Wise, Mandiri, Cash" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold focus:outline-none" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-slate-400 font-medium mb-1">Group</label>
+                  <select id="new-acc-group" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold">
+                    <option value="Cash">Cash</option>
+                    <option value="Debit Card">Debit Card</option>
+                    <option value="Virtual Account">Virtual Account</option>
+                    <option value="Credit Card">Credit Card</option>
+                    <option value="Investment">Investment</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 font-medium mb-1">Currency</label>
+                  <select id="new-acc-curr" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold">
+                    ${Object.keys(CURRENCIES).map(c => `<option value="${c}">${c}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-slate-400 font-medium mb-1">Initial Balance</label>
+                <input id="new-acc-bal" type="number" step="any" value="0" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold tabular-nums focus:outline-none" />
+              </div>
+            </div>
+
+            <button onclick="createAccount()" class="w-full py-3 rounded-xl bg-brand-600 text-white text-xs font-bold">
+              Create Account
+            </button>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function createAccount() {
+      const name = document.getElementById('new-acc-name').value.trim();
+      const group = document.getElementById('new-acc-group').value;
+      const currency = document.getElementById('new-acc-curr').value;
+      const balance = parseFloat(document.getElementById('new-acc-bal').value) || 0;
+
+      if (!name) {
+        showToast('Nama akun wajib diisi', 'error');
+        return;
+      }
+
+      const iconMap = {
+        'Cash': 'banknote',
+        'Debit Card': 'credit-card',
+        'Virtual Account': 'landmark',
+        'Credit Card': 'wallet-cards',
+        'Investment': 'trending-up'
+      };
+
+      state.accounts.push({
+        id: 'acc_' + Date.now(),
+        name,
+        group,
+        currency,
+        balance,
+        status: 'used',
+        icon: iconMap[group] || 'wallet'
+      });
+
+      saveState();
+      closeModal();
+      render();
+      showToast(`Akun "${name}" ditambahkan`);
+    }
+
+    function openEditAccountModal(accId) {
+      const acc = getAccountById(accId);
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-4">
+          <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 space-y-4 animate-slide-up">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold">Edit Account</h3>
+              <button onclick="closeModal()" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-400 font-medium mb-1">Account Name</label>
+                <input id="edit-acc-name" type="text" value="${escapeHtml(acc.name)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold focus:outline-none" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-slate-400 font-medium mb-1">Group</label>
+                  <select id="edit-acc-group" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold">
+                    ${['Cash', 'Debit Card', 'Virtual Account', 'Credit Card', 'Investment'].map(g => `<option value="${g}" ${g === acc.group ? 'selected' : ''}>${g}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 font-medium mb-1">Currency</label>
+                  <select id="edit-acc-curr" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold">
+                    ${Object.keys(CURRENCIES).map(c => `<option value="${c}" ${c === acc.currency ? 'selected' : ''}>${c}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-slate-400 font-medium mb-1">Current Balance (${acc.currency})</label>
+                <input id="edit-acc-bal" type="number" step="any" value="${acc.balance}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold tabular-nums focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button onclick="confirmDeleteAccount('${acc.id}')" class="px-4 py-3 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 text-xs font-bold flex items-center justify-center" title="Delete Account">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+              <button onclick="updateAccount('${acc.id}')" class="flex-1 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function updateAccount(accId) {
+      const acc = state.accounts.find(a => a.id === accId);
+      if (!acc) return;
+      acc.name = document.getElementById('edit-acc-name').value.trim() || acc.name;
+      acc.group = document.getElementById('edit-acc-group').value;
+      acc.currency = document.getElementById('edit-acc-curr').value;
+      acc.balance = parseFloat(document.getElementById('edit-acc-bal').value) || 0;
+      saveState();
+      closeModal();
+      render();
+      showToast('Akun diperbarui');
+    }
+
+    function openCurrencyModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-50 dark:bg-slate-900 z-50 flex flex-col max-w-md mx-auto animate-fade-in">
+          <div class="bg-brand-700 dark:bg-slate-800 px-4 py-3.5 flex items-center gap-3 text-white">
+            <button onclick="closeModal(); render();" class="p-1.5 rounded-xl hover:bg-white/10">
+              <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+            <h2 class="text-base font-bold">Currency & Exchange Rate</h2>
+          </div>
+
+          <div class="p-4 space-y-4 flex-1 overflow-y-auto">
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-brand-500/10 text-brand-600 dark:text-brand-200 flex items-center justify-center">
+                  <i data-lucide="globe" class="w-4 h-4"></i>
+                </div>
+                <span class="text-sm font-semibold">Base Currency</span>
+              </div>
+              <select onchange="state.baseCurrency=this.value; saveState(); openCurrencyModal();" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold">
+                ${Object.keys(CURRENCIES).map(c => `<option value="${c}" ${c === state.baseCurrency ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <p class="text-xs font-semibold text-slate-400 mb-2 px-1">Exchange Rates (to 1 TWD Reference)</p>
+              <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+                ${Object.entries(CURRENCIES).map(([code, meta]) => `
+                  <div class="px-4 py-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold">${escapeHtml(meta.name)}</p>
+                      <p class="text-[11px] text-slate-400">${code}</p>
+                    </div>
+                    <input type="number" step="any" value="${state.exchangeRates[code] ?? meta.rateToBase}"
+                      onchange="state.exchangeRates['${code}']=parseFloat(this.value)||1; saveState(); showToast('Kurs ${code} disimpan');"
+                      class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-right text-xs font-mono font-semibold tabular-nums" />
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openBudgetModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-4">
+          <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 space-y-4 animate-slide-up">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold">Create Monthly Budget</h3>
+              <button onclick="closeModal()" class="text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-400 font-medium mb-1">Category</label>
+                <select id="budget-cat" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold">
+                  <option value="all">All Expenses (Overall Monthly)</option>
+                  ${CATEGORIES.expense.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 font-medium mb-1">Monthly Limit (${state.baseCurrency})</label>
+                <input id="budget-limit" type="number" placeholder="e.g. 5000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold tabular-nums focus:outline-none" />
+              </div>
+            </div>
+
+            <button onclick="saveBudget()" class="w-full py-3 rounded-xl bg-brand-600 text-white text-xs font-bold">
+              Save Budget
+            </button>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function saveBudget() {
+      const categoryId = document.getElementById('budget-cat').value;
+      const limit = parseFloat(document.getElementById('budget-limit').value) || 0;
+      if (limit <= 0) {
+        showToast('Masukkan batas anggaran yang valid', 'error');
+        return;
+      }
+      state.budgets = state.budgets.filter(b => b.categoryId !== categoryId);
+      state.budgets.push({ id: 'bud_' + Date.now(), categoryId, limit });
+      saveState();
+      closeModal();
+      render();
+      showToast('Budget berhasil dibuat');
+    }
+
+    function deleteBudget(id) {
+      state.budgets = state.budgets.filter(b => b.id !== id);
+      saveState();
+      render();
+      showToast('Budget dihapus');
+    }
+
+    function openNewLedgerModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 space-y-4 animate-fade-in">
+            <h3 class="text-base font-bold">Create New Ledger Book</h3>
+            <input id="new-ledger-name" type="text" placeholder="e.g. Travel, Business, Savings" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold focus:outline-none" />
+            <div class="flex gap-2">
+              <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Cancel</button>
+              <button onclick="createLedger()" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Create</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createLedger() {
+      const name = document.getElementById('new-ledger-name').value.trim();
+      if (!name) return;
+      const id = 'led_' + Date.now();
+      state.ledgers.push({ id, name, icon: 'book' });
+      state.activeLedgerId = id;
+      ui.ledgerDropdownOpen = false;
+      saveState();
+      closeModal();
+      render();
+      showToast(`Buku catatan "${name}" aktif`);
+    }
+
+    /**
+     * ============================================================================
+     * DATA BACKUP (EXPORT / IMPORT / RESET)
+     * ============================================================================
+     */
+
+    function exportDataJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mani-finance-backup-${todayStr}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON diunduh');
+    }
+
+    function importDataJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
+            state = { ...getDefaultState(), ...parsed };
+            saveState();
+            render();
+            showToast('Data berhasil dipulihkan');
+          } else {
+            showToast('Format file backup tidak valid', 'error');
+          }
+        } catch (err) {
+          showToast('Gagal membaca file JSON', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmClearAllData() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.remove('hidden');
+      modal.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 space-y-4 animate-fade-in">
+            <h3 class="text-base font-bold">Reset All Data</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Semua catatan transaksi dan anggaran akan dihapus, serta saldo akun akan di-reset kembali ke 0.
+            </p>
+            <div class="space-y-2">
+              <button onclick="startEmptyLedger()" class="w-full py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold">
+                Reset Sekarang (Mulai Fresh)
+              </button>
+              <button onclick="closeModal()" class="w-full py-2 text-xs text-slate-400">
+                Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function startEmptyLedger() {
+      state.transactions = [];
+      state.budgets = [];
+      state.accounts.forEach(a => a.balance = 0);
+      saveState();
+      closeModal();
+      render();
+      showToast('Semua data di-reset menjadi fresh');
+    }
+
+    /**
+     * ============================================================================
+     * UI STATE HELPERS
+     * ============================================================================
+     */
+
+    function closeModal() {
+      const modal = document.getElementById('modal-root');
+      modal.classList.add('hidden');
+      modal.classList.remove('modal-settled');
+      modal.innerHTML = '';
+    }
+
+    // Tandai modal sebagai "settled" ~0,4 dtk setelah terbuka; render ulang berikutnya tanpa animasi.
+    (function watchModalRoot() {
+      const root = document.getElementById('modal-root');
+      let timer = null;
+      new MutationObserver(() => {
+        if (root.classList.contains('hidden')) { clearTimeout(timer); return; }
+        if (root.classList.contains('modal-settled')) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => root.classList.add('modal-settled'), 400);
+      }).observe(root, { childList: true });
+    })();
+
+    function setLedgerMode(mode) {
+      ui.ledgerMode = mode;
+      render();
+    }
+
+    function toggleLedgerDropdown() {
+      ui.ledgerDropdownOpen = !ui.ledgerDropdownOpen;
+      render();
+    }
+
+    function selectLedger(id) {
+      state.activeLedgerId = id;
+      ui.ledgerDropdownOpen = false;
+      saveState();
+      render();
+    }
+
+    function changeMonth(delta) {
+      ui.selectedMonth = shiftMonth(ui.selectedMonth, delta);
+      ui.selectedCalendarDay = `${ui.selectedMonth}-01`;
+      render();
+    }
+
+    function selectCalendarDay(dateStr) {
+      ui.selectedCalendarDay = dateStr;
+      render();
+    }
+
+    function setChartSubTab(tab) {
+      ui.chartSubTab = tab;
+      render();
+    }
+
+    function setChartDimension(dim) {
+      ui.chartDimension = dim;
+      render();
+    }
+
+    function toggleDarkMode() {
+      state.darkMode = !state.darkMode;
+      saveState();
+      render();
+    }
+
+    function togglePrivacyMode() {
+      state.privacyMode = !state.privacyMode;
+      saveState();
+      render();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+
+  <script>
+    // Aktifkan mode offline (hanya jalan lewat http/https, mis. GitHub Pages)
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker gagal:', err));
+      });
+    }
+  </script>
+</body>
+</html>
