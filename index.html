@@ -1,401 +1,1268 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f9d6b">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Keuangan">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>Catatan Keuangan</title>
-<style>
-  :root {
-    --bg: #f4f6f5;
-    --card: #ffffff;
-    --text: #1b2420;
-    --muted: #6b7a73;
-    --line: #e3e9e6;
-    --green: #0f9d6b;
-    --red: #e0483e;
-    --accent: #0f9d6b;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #101513;
-      --card: #1a211e;
-      --text: #e8efeb;
-      --muted: #8a9a92;
-      --line: #2a3430;
-      --green: #2fc58f;
-      --red: #ff6b61;
-      --accent: #2fc58f;
-    }
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    padding-bottom: 110px;
-    min-height: 100vh;
-  }
-  .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
-  header {
-    padding: calc(env(safe-area-inset-top) + 16px) 0 8px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  }
-  header h1 { font-size: 20px; margin: 0; }
-  input[type="month"] {
-    font: inherit; color: var(--text); background: var(--card);
-    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
-  }
-  .balance {
-    background: linear-gradient(135deg, #0f9d6b, #0b7a53);
-    color: #fff; border-radius: 18px; padding: 20px; margin-top: 8px;
-  }
-  .balance small { opacity: .85; font-size: 13px; }
-  .balance .big { font-size: 32px; font-weight: 700; margin: 4px 0 16px; letter-spacing: -0.5px; }
-  .balance .row { display: flex; gap: 12px; }
-  .balance .pill {
-    flex: 1; background: rgba(255,255,255,.16); border-radius: 12px; padding: 10px 12px;
-  }
-  .balance .pill b { display: block; font-size: 15px; margin-top: 2px; }
-  section.card {
-    background: var(--card); border-radius: 16px; padding: 16px; margin-top: 16px;
-    border: 1px solid var(--line);
-  }
-  section.card h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
-  .bar-item { margin-bottom: 12px; }
-  .bar-item:last-child { margin-bottom: 0; }
-  .bar-top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
-  .bar-top span:last-child { color: var(--muted); }
-  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
-  .bar > div { height: 100%; background: var(--red); border-radius: 99px; }
-  .day { margin-top: 18px; }
-  .day-title { font-size: 13px; color: var(--muted); margin: 0 4px 8px; font-weight: 600; }
-  .tx {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 12px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px;
-  }
-  .dot {
-    width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
-    font-size: 18px; flex: none;
-  }
-  .dot.in { background: rgba(15,157,107,.14); }
-  .dot.out { background: rgba(224,72,62,.12); }
-  .tx .info { flex: 1; min-width: 0; }
-  .tx .info b { display: block; font-size: 15px; font-weight: 600; }
-  .tx .info span {
-    display: block; font-size: 13px; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .amt { font-weight: 700; font-size: 15px; white-space: nowrap; }
-  .amt.in { color: var(--green); }
-  .amt.out { color: var(--red); }
-  .del {
-    border: 0; background: transparent; color: var(--muted); font-size: 18px;
-    padding: 6px; cursor: pointer; border-radius: 8px;
-  }
-  .empty { text-align: center; color: var(--muted); padding: 36px 12px; font-size: 14px; line-height: 1.6; }
-  .tools { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
-  .tools button {
-    flex: 1; font: inherit; font-size: 14px; padding: 10px; border-radius: 10px;
-    background: var(--card); color: var(--text); border: 1px solid var(--line); cursor: pointer;
-  }
-  .tools button.danger { color: var(--red); }
-  .fab {
-    position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 20px);
-    width: 62px; height: 62px; border-radius: 50%; border: 0; background: var(--accent);
-    color: #fff; font-size: 34px; line-height: 1; cursor: pointer;
-    box-shadow: 0 8px 20px rgba(15,157,107,.4);
-  }
-  .overlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
-    align-items: flex-end; justify-content: center; z-index: 20;
-  }
-  .overlay.open { display: flex; }
-  .sheet {
-    background: var(--card); width: 100%; max-width: 560px; border-radius: 22px 22px 0 0;
-    padding: 20px 16px calc(env(safe-area-inset-bottom) + 20px);
-    max-height: 92vh; overflow-y: auto;
-  }
-  .sheet h3 { margin: 0 0 14px; font-size: 18px; }
-  .seg { display: flex; background: var(--bg); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
-  .seg button {
-    flex: 1; border: 0; background: transparent; color: var(--muted); font: inherit;
-    font-weight: 600; padding: 10px; border-radius: 9px; cursor: pointer;
-  }
-  .seg button.active.out { background: var(--red); color: #fff; }
-  .seg button.active.in { background: var(--green); color: #fff; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
-  .field {
-    width: 100%; font: inherit; font-size: 16px; color: var(--text); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-  }
-  .amount-field { font-size: 24px; font-weight: 700; }
-  .save {
-    width: 100%; margin-top: 20px; padding: 14px; border: 0; border-radius: 12px;
-    background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
-  }
-  .cancel {
-    width: 100%; margin-top: 8px; padding: 12px; border: 0; background: transparent;
-    color: var(--muted); font: inherit; cursor: pointer;
-  }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DompetKu - Multi-Account & Currency Money Tracker</title>
+    <!-- PWA: agar bisa dipasang di layar utama HP -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#059669">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="DompetKu">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
 </head>
-<body>
-<div class="wrap">
-  <header>
-    <h1>💰 Keuangan</h1>
-    <input type="month" id="month">
-  </header>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
 
-  <div class="balance">
-    <small>Saldo bulan ini</small>
-    <div class="big" id="balance">Rp0</div>
-    <div class="row">
-      <div class="pill"><small>Pemasukan</small><b id="totalIn">Rp0</b></div>
-      <div class="pill"><small>Pengeluaran</small><b id="totalOut">Rp0</b></div>
+    <!-- Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-emerald-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+                <h1 class="font-bold text-xl tracking-tight text-slate-900">Dompet<span class="text-emerald-600">Ku</span></h1>
+            </div>
+            
+            <!-- Three Dots Menu Trigger -->
+            <button onclick="openSideDrawer()" class="p-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition focus:outline-none focus:ring-2 focus:ring-emerald-500" title="Menu Options" aria-label="Open Menu">
+                <i data-lucide="more-vertical" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Slide-out Side Drawer (4 Options) -->
+    <div id="drawer-backdrop" onclick="closeSideDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden z-40 transition-opacity opacity-0"></div>
+    <aside id="side-drawer" class="fixed top-0 right-0 h-full w-72 sm:w-80 bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i data-lucide="menu" class="w-5 h-5 text-emerald-600"></i>
+                <h2 class="font-bold text-base text-slate-900">Menu & Settings</h2>
+            </div>
+            <button onclick="closeSideDrawer()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-2 flex-grow overflow-y-auto">
+            <!-- Option 1: Accounts & Categories -->
+            <button onclick="closeSideDrawer(); openSettingsModal('accounts')" class="w-full flex items-center gap-3 p-3.5 rounded-xl text-left text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition group">
+                <div class="p-2 bg-slate-100 group-hover:bg-emerald-100 text-slate-600 group-hover:text-emerald-600 rounded-lg transition">
+                    <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="font-semibold text-sm">Accounts & Categories</p>
+                    <p class="text-xs text-slate-400 group-hover:text-emerald-600/80">Add or delete wallets & tags</p>
+                </div>
+            </button>
+
+            <!-- Option 2: Exchange Rate -->
+            <button onclick="closeSideDrawer(); openRateModal()" class="w-full flex items-center gap-3 p-3.5 rounded-xl text-left text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition group">
+                <div class="p-2 bg-slate-100 group-hover:bg-sky-100 text-slate-600 group-hover:text-sky-600 rounded-lg transition">
+                    <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="font-semibold text-sm">Exchange Rate</p>
+                    <p class="text-xs text-slate-400 group-hover:text-sky-600/80">1 NTD = <span id="drawer-rate-preview">500</span> IDR</p>
+                </div>
+            </button>
+
+            <!-- Option 3: Export CSV -->
+            <button onclick="closeSideDrawer(); exportCSV()" class="w-full flex items-center gap-3 p-3.5 rounded-xl text-left text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition group">
+                <div class="p-2 bg-slate-100 group-hover:bg-amber-100 text-slate-600 group-hover:text-amber-600 rounded-lg transition">
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="font-semibold text-sm">Export CSV</p>
+                    <p class="text-xs text-slate-400 group-hover:text-amber-600/80">Download spreadsheet backup</p>
+                </div>
+            </button>
+
+            <div class="my-2 border-t border-slate-100"></div>
+
+            <!-- Option 4: Reset Data -->
+            <button onclick="closeSideDrawer(); openResetModal()" class="w-full flex items-center gap-3 p-3.5 rounded-xl text-left text-rose-600 hover:bg-rose-50 transition group">
+                <div class="p-2 bg-rose-50 group-hover:bg-rose-100 text-rose-600 rounded-lg transition">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="font-semibold text-sm">Reset All Data</p>
+                    <p class="text-xs text-rose-400">Clear all transaction history</p>
+                </div>
+            </button>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 text-center">
+            <p class="text-[11px] text-slate-400">DompetKu • Local Browser Storage</p>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- Top Section: Display Currency Switcher & Summary Cards -->
+        <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Financial Overview</h2>
+                    <p class="text-xs text-slate-500">Select display currency & view combined converted totals</p>
+                </div>
+                
+                <!-- Currency Switcher -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 cursor-pointer select-none shadow-2xs" title="Combine IDR and NTD transactions using your custom exchange rate">
+                        <input type="checkbox" id="combine-currencies" onchange="updateUI()" class="rounded text-emerald-600 focus:ring-emerald-500">
+                        <span>Include Converted (<span id="rate-badge-text">1 NTD = 500 IDR</span>)</span>
+                    </label>
+
+                    <div class="inline-flex bg-slate-200/70 p-1 rounded-xl self-start sm:self-auto">
+                        <button onclick="setDisplayCurrency('IDR')" id="btn-curr-IDR" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition">
+                            🇮🇩 Rupiah (IDR)
+                        </button>
+                        <button onclick="setDisplayCurrency('TWD')" id="btn-curr-TWD" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition">
+                            🇹🇼 Taiwan Dollar (NTD)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Total Balance -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md relative overflow-hidden">
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between">
+                            <p class="text-slate-300 text-sm font-medium">Total Balance (<span class="display-curr-label">IDR</span>)</p>
+                            <span class="text-[11px] bg-white/10 px-2 py-0.5 rounded-full text-slate-200">All Wallets</span>
+                        </div>
+                        <h2 id="total-balance" class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Rp 0</h2>
+                        <p class="text-xs text-slate-400 mt-3 flex items-center gap-1">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            Saved locally in browser
+                        </p>
+                    </div>
+                    <div class="absolute -right-6 -bottom-6 opacity-10">
+                        <i data-lucide="landmark" class="w-32 h-32"></i>
+                    </div>
+                </div>
+
+                <!-- Total Income -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-slate-500 text-sm font-medium mb-1">Total Income (<span class="display-curr-label">IDR</span>)</p>
+                        <h3 id="total-income" class="text-xl sm:text-2xl font-bold text-emerald-600">Rp 0</h3>
+                    </div>
+                    <div class="bg-emerald-50 text-emerald-600 p-3.5 rounded-2xl">
+                        <i data-lucide="trending-up" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <!-- Total Expense -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-slate-500 text-sm font-medium mb-1">Total Expenses (<span class="display-curr-label">IDR</span>)</p>
+                        <h3 id="total-expense" class="text-xl sm:text-2xl font-bold text-rose-600">Rp 0</h3>
+                    </div>
+                    <div class="bg-rose-50 text-rose-600 p-3.5 rounded-2xl">
+                        <i data-lucide="trending-down" class="w-6 h-6"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Balance Per Account / Wallet -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+                        Balance Per Account / Wallet (<span class="display-curr-label">IDR</span>)
+                    </h3>
+                    <button onclick="openSettingsModal('accounts')" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Manage Accounts
+                    </button>
+                </div>
+                <div id="account-balances-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    <!-- Account balance cards rendered via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Input Form & Charts/History Section -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Add Transaction Form (5 Columns) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm h-fit">
+                <h3 class="font-semibold text-lg text-slate-900 mb-4 flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600"></i>
+                    Record New Transaction
+                </h3>
+
+                <form id="transaction-form" class="space-y-4">
+                    <!-- Transaction Type -->
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="type" value="expense" class="peer sr-only" checked onchange="updateCategoryDropdown()">
+                            <div class="text-center py-2 px-3 rounded-lg text-sm font-medium text-slate-600 peer-checked:bg-white peer-checked:text-rose-600 peer-checked:shadow-sm transition">
+                                Expense (-)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="type" value="income" class="peer sr-only" onchange="updateCategoryDropdown()">
+                            <div class="text-center py-2 px-3 rounded-lg text-sm font-medium text-slate-600 peer-checked:bg-white peer-checked:text-emerald-600 peer-checked:shadow-sm transition">
+                                Income (+)
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Account & Currency -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="account" class="block text-xs font-medium text-slate-600">Account / Wallet</label>
+                                <button type="button" onclick="openSettingsModal('accounts')" class="text-[11px] text-emerald-600 hover:underline">+ Account</button>
+                            </div>
+                            <select id="account" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                <!-- Filled via JS -->
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="currency" class="block text-xs font-medium text-slate-600 mb-1">Currency</label>
+                            <select id="currency" onchange="updateAmountPrefix()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                <option value="IDR">IDR (Rp)</option>
+                                <option value="TWD">TWD (NT$)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Amount -->
+                    <div>
+                        <label for="amount" class="block text-xs font-medium text-slate-600 mb-1">Amount</label>
+                        <div class="relative">
+                            <span id="amount-prefix" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-semibold text-sm">Rp</span>
+                            <input type="number" id="amount" required min="0.01" step="any" placeholder="0" 
+                                class="w-full pl-12 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                        </div>
+                    </div>
+
+                    <!-- Category & Date -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="category" class="block text-xs font-medium text-slate-600">Category</label>
+                                <button type="button" onclick="openSettingsModal('categories')" class="text-[11px] text-emerald-600 hover:underline">+ Category</button>
+                            </div>
+                            <select id="category" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                <!-- Filled via JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label for="date" class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+                            <input type="date" id="date" required 
+                                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div>
+                        <label for="description" class="block text-xs font-medium text-slate-600 mb-1">Description / Note</label>
+                        <input type="text" id="description" required placeholder="e.g., Lunch, MRT ticket, Monthly salary..." 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-4 rounded-xl shadow-sm hover:shadow transition flex items-center justify-center gap-2 mt-2">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        Save Transaction
+                    </button>
+                </form>
+            </div>
+
+            <!-- Analytics Chart & History (7 Columns) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Interactive Chart Card -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <h3 class="font-semibold text-base text-slate-900 flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600"></i>
+                            Data Analytics (<span class="display-curr-label">IDR</span>)
+                        </h3>
+                        
+                        <!-- Chart Mode Tabs -->
+                        <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-medium self-start sm:self-auto">
+                            <button onclick="switchChartMode('category')" id="tab-chart-category" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition">
+                                By Category
+                            </button>
+                            <button onclick="switchChartMode('comparison')" id="tab-chart-comparison" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                                In vs Out
+                            </button>
+                            <button onclick="switchChartMode('account')" id="tab-chart-account" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                                By Account
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="h-56 flex items-center justify-center relative">
+                        <canvas id="mainChart"></canvas>
+                        <p id="empty-chart-msg" class="text-sm text-slate-400 hidden text-center">No transaction data available in <span class="display-curr-label font-semibold">IDR</span> to display in chart.</p>
+                    </div>
+                </div>
+
+                <!-- Transaction History List -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <h3 class="font-semibold text-lg text-slate-900">Transaction History</h3>
+                        
+                        <!-- Filters -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="filter-account" onchange="renderTransactions()" class="text-xs bg-slate-100 border-none rounded-lg px-3 py-2 text-slate-700 font-medium focus:ring-2 focus:ring-emerald-500">
+                                <option value="all">All Accounts</option>
+                            </select>
+                            <select id="filter-type" onchange="renderTransactions()" class="text-xs bg-slate-100 border-none rounded-lg px-3 py-2 text-slate-700 font-medium focus:ring-2 focus:ring-emerald-500">
+                                <option value="all">All Types</option>
+                                <option value="income">Income</option>
+                                <option value="expense">Expense</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- List Container -->
+                    <div id="transaction-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                        <!-- Transaction items rendered here -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal 1: Manage Accounts & Categories -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-lg text-slate-900 flex items-center gap-2">
+                    <i data-lucide="settings-2" class="w-5 h-5 text-emerald-600"></i>
+                    Manage Accounts & Categories
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Tabs -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                <button onclick="switchSettingsTab('accounts')" id="stab-accounts" class="py-2 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+                    Accounts / Wallets
+                </button>
+                <button onclick="switchSettingsTab('categories')" id="stab-categories" class="py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 transition">
+                    Categories
+                </button>
+            </div>
+
+            <!-- Tab Content: Manage Accounts -->
+            <div id="scontent-accounts" class="space-y-4 overflow-y-auto flex-grow pr-1">
+                <form onsubmit="addAccount(event)" class="flex gap-2">
+                    <input type="text" id="new-account-name" required placeholder="New account (e.g., Bank BCA, Post Office, Line Pay)..." 
+                        class="flex-grow px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-medium shrink-0 transition">
+                        Add
+                    </button>
+                </form>
+                <div id="settings-account-list" class="space-y-2">
+                    <!-- Account list rendered via JS -->
+                </div>
+            </div>
+
+            <!-- Tab Content: Manage Categories -->
+            <div id="scontent-categories" class="space-y-4 overflow-y-auto flex-grow pr-1 hidden">
+                <form onsubmit="addCategory(event)" class="flex flex-col sm:flex-row gap-2">
+                    <select id="new-cat-type" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                    </select>
+                    <input type="text" id="new-cat-name" required placeholder="New category name..." 
+                        class="flex-grow px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-medium shrink-0 transition">
+                        Add
+                    </button>
+                </form>
+
+                <div class="space-y-3">
+                    <div>
+                        <h4 class="text-xs font-bold uppercase text-rose-600 mb-2">Expense Categories</h4>
+                        <div id="settings-cat-expense-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-100">
+                        <h4 class="text-xs font-bold uppercase text-emerald-600 mb-2">Income Categories</h4>
+                        <div id="settings-cat-income-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
 
-  <section class="card" id="catCard" style="display:none">
-    <h2>Pengeluaran per kategori</h2>
-    <div id="cats"></div>
-  </section>
+    <!-- Modal 2: Exchange Rate Settings -->
+    <div id="rate-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-lg text-slate-900 flex items-center gap-2">
+                    <i data-lucide="arrow-left-right" class="w-5 h-5 text-sky-600"></i>
+                    Exchange Rate Settings
+                </h3>
+                <button onclick="closeRateModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
 
-  <div id="list"></div>
+            <form onsubmit="saveExchangeRate(event)" class="space-y-4">
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Set your custom conversion rate between Taiwan Dollar (NTD) and Indonesian Rupiah (IDR). This is used when you enable <strong>"Include Converted"</strong> on the dashboard.
+                </p>
 
-  <div class="tools">
-    <button id="exportBtn">⬇️ Ekspor CSV</button>
-    <button id="clearBtn" class="danger">🗑️ Hapus semua data</button>
-  </div>
-</div>
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
+                    <label for="exchange-rate-input" class="block text-xs font-semibold text-slate-700">
+                        1 NTD (TWD) equals how many IDR?
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-slate-600 shrink-0">1 NT$ =</span>
+                        <input type="number" id="exchange-rate-input" required min="1" step="any" placeholder="500"
+                            class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <span class="text-sm font-bold text-slate-600 shrink-0">IDR</span>
+                    </div>
+                </div>
 
-<button class="fab" id="fab" aria-label="Tambah transaksi">+</button>
+                <!-- Quick Converter Preview -->
+                <div class="bg-sky-50/70 p-3.5 rounded-xl border border-sky-100 flex items-center justify-between text-xs">
+                    <span class="text-sky-800 font-medium">Example: 1,000 NTD</span>
+                    <span id="rate-example-output" class="font-bold text-sky-900">= Rp 500.000</span>
+                </div>
 
-<div class="overlay" id="overlay">
-  <form class="sheet" id="form" autocomplete="off">
-    <h3>Tambah transaksi</h3>
-    <div class="seg">
-      <button type="button" class="active out" data-type="out">Pengeluaran</button>
-      <button type="button" data-type="in">Pemasukan</button>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="closeRateModal()" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="flex-1 py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white font-medium rounded-xl text-sm transition">
+                        Save Rate
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
-    <label for="amount">Jumlah (Rp)</label>
-    <input class="field amount-field" id="amount" inputmode="numeric" placeholder="0" required>
-    <label for="cat">Kategori</label>
-    <select class="field" id="cat"></select>
-    <label for="note">Catatan (opsional)</label>
-    <input class="field" id="note" maxlength="80" placeholder="Contoh: makan siang">
-    <label for="date">Tanggal</label>
-    <input class="field" type="date" id="date" required>
-    <button class="save" type="submit">Simpan</button>
-    <button class="cancel" type="button" id="cancel">Batal</button>
-  </form>
-</div>
 
-<script>
-(function () {
-  var KEY = 'keuangan.v1';
-  var CATS = {
-    out: [
-      ['Makanan', '🍜'], ['Transportasi', '🚌'], ['Belanja', '🛍️'], ['Tagihan', '🧾'],
-      ['Hiburan', '🎬'], ['Kesehatan', '💊'], ['Pendidikan', '📚'], ['Lainnya', '📦']
-    ],
-    in: [
-      ['Gaji', '💼'], ['Bonus', '🎁'], ['Usaha', '🏪'], ['Hadiah', '🎉'], ['Lainnya', '💵']
-    ]
-  };
+    <!-- Modal 3: Confirm Reset -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div class="text-center">
+                <h4 class="font-bold text-lg text-slate-900">Delete All Transactions?</h4>
+                <p class="text-sm text-slate-500 mt-1">All transaction history will be permanently deleted. Your custom accounts and categories will remain safe.</p>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeResetModal()" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition">
+                    Cancel
+                </button>
+                <button onclick="confirmReset()" class="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-xl text-sm transition">
+                    Yes, Delete
+                </button>
+            </div>
+        </div>
+    </div>
 
-  var data = load();
-  var curType = 'out';
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">Success!</span>
+    </div>
 
-  var $ = function (id) { return document.getElementById(id); };
-  var monthEl = $('month'), dateEl = $('date'), amountEl = $('amount'), catEl = $('cat');
+    <script>
+        // Default Data for first-time users
+        const defaultAccounts = ['Cash Wallet', 'Bank Account', 'E-Wallet / Card'];
+        const defaultCategories = {
+            expense: ['Food & Drinks', 'Transportation', 'Shopping', 'Bills & Rent', 'Entertainment', 'Health', 'Others'],
+            income: ['Salary', 'Bonus', 'Investment', 'Transfer In', 'Others']
+        };
 
-  function load() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
-  }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {
-      alert('Gagal menyimpan data. Penyimpanan browser mungkin penuh atau diblokir.');
-    }
-  }
-  function rp(n) { return 'Rp' + Math.round(n).toLocaleString('id-ID'); }
-  function pad(n) { return String(n).padStart(2, '0'); }
-  function todayStr() {
-    var d = new Date();
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function icon(type, cat) {
-    var list = CATS[type] || [];
-    for (var i = 0; i < list.length; i++) if (list[i][0] === cat) return list[i][1];
-    return type === 'in' ? '💵' : '📦';
-  }
-  function prettyDate(s) {
-    var p = s.split('-');
-    var d = new Date(+p[0], +p[1] - 1, +p[2]);
-    return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  }
+        // Load State from LocalStorage
+        let transactions = JSON.parse(localStorage.getItem('dompetku_v2_transactions')) || [];
+        let accounts = JSON.parse(localStorage.getItem('dompetku_v2_accounts')) || [...defaultAccounts];
+        let categories = JSON.parse(localStorage.getItem('dompetku_v2_categories')) || JSON.parse(JSON.stringify(defaultCategories));
+        let exchangeRate = parseFloat(localStorage.getItem('dompetku_v2_rate')) || 500; // Default: 1 NTD = 500 IDR
+        
+        let displayCurrency = localStorage.getItem('dompetku_v2_disp_curr') || 'IDR';
+        let chartMode = 'category'; // 'category' | 'comparison' | 'account'
+        let mainChartInstance = null;
 
-  function render() {
-    var m = monthEl.value;
-    var items = data.filter(function (t) { return t.date.slice(0, 7) === m; });
-    items.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id; });
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('date').valueAsDate = new Date();
+            updateRateLabels();
+            populateAccountSelects();
+            updateCategoryDropdown();
+            setDisplayCurrency(displayCurrency, false);
+            updateUI();
 
-    var tin = 0, tout = 0, byCat = {};
-    items.forEach(function (t) {
-      if (t.type === 'in') tin += t.amount;
-      else { tout += t.amount; byCat[t.cat] = (byCat[t.cat] || 0) + t.amount; }
-    });
-    $('totalIn').textContent = rp(tin);
-    $('totalOut').textContent = rp(tout);
-    $('balance').textContent = (tin - tout < 0 ? '-' : '') + rp(Math.abs(tin - tout));
+            // Live preview inside Exchange Rate Modal
+            document.getElementById('exchange-rate-input').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value) || 0;
+                document.getElementById('rate-example-output').textContent = '= ' + formatMoney(1000 * val, 'IDR');
+            });
+        });
 
-    var catKeys = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
-    $('catCard').style.display = catKeys.length ? 'block' : 'none';
-    $('cats').innerHTML = catKeys.map(function (k) {
-      var pct = tout ? Math.round(byCat[k] / tout * 100) : 0;
-      return '<div class="bar-item"><div class="bar-top"><span>' + icon('out', k) + ' ' + esc(k) +
-        '</span><span>' + rp(byCat[k]) + ' · ' + pct + '%</span></div>' +
-        '<div class="bar"><div style="width:' + pct + '%"></div></div></div>';
-    }).join('');
+        // --- SIDE DRAWER CONTROLS ---
+        function openSideDrawer() {
+            const backdrop = document.getElementById('drawer-backdrop');
+            const drawer = document.getElementById('side-drawer');
+            backdrop.classList.remove('hidden');
+            // Trigger reflow for smooth transition
+            void backdrop.offsetWidth;
+            backdrop.classList.remove('opacity-0');
+            drawer.classList.remove('translate-x-full');
+        }
 
-    if (!items.length) {
-      $('list').innerHTML = '<div class="empty">Belum ada transaksi di bulan ini.<br>Tekan tombol <b>+</b> untuk mulai mencatat.</div>';
-      return;
-    }
-    var html = '', lastDate = '';
-    items.forEach(function (t) {
-      if (t.date !== lastDate) {
-        if (lastDate) html += '</div>';
-        html += '<div class="day"><div class="day-title">' + esc(prettyDate(t.date)) + '</div>';
-        lastDate = t.date;
-      }
-      html += '<div class="tx">' +
-        '<div class="dot ' + t.type + '">' + icon(t.type, t.cat) + '</div>' +
-        '<div class="info"><b>' + esc(t.cat) + '</b><span>' + esc(t.note || '—') + '</span></div>' +
-        '<div class="amt ' + t.type + '">' + (t.type === 'in' ? '+' : '-') + rp(t.amount) + '</div>' +
-        '<button class="del" data-id="' + t.id + '" aria-label="Hapus">✕</button></div>';
-    });
-    html += '</div>';
-    $('list').innerHTML = html;
-  }
+        function closeSideDrawer() {
+            const backdrop = document.getElementById('drawer-backdrop');
+            const drawer = document.getElementById('side-drawer');
+            backdrop.classList.add('opacity-0');
+            drawer.classList.add('translate-x-full');
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+            }, 300);
+        }
 
-  function fillCats() {
-    catEl.innerHTML = CATS[curType].map(function (c) {
-      return '<option value="' + c[0] + '">' + c[1] + ' ' + c[0] + '</option>';
-    }).join('');
-  }
+        // --- EXCHANGE RATE MODAL & HELPERS ---
+        function updateRateLabels() {
+            const formattedRate = new Intl.NumberFormat('id-ID').format(exchangeRate);
+            document.getElementById('drawer-rate-preview').textContent = formattedRate;
+            document.getElementById('rate-badge-text').textContent = `1 NTD = ${formattedRate} IDR`;
+        }
 
-  function openSheet() {
-    $('form').reset();
-    dateEl.value = todayStr();
-    setType('out');
-    $('overlay').classList.add('open');
-    setTimeout(function () { amountEl.focus(); }, 150);
-  }
-  function closeSheet() { $('overlay').classList.remove('open'); }
+        function openRateModal() {
+            const modal = document.getElementById('rate-modal');
+            const input = document.getElementById('exchange-rate-input');
+            input.value = exchangeRate;
+            document.getElementById('rate-example-output').textContent = '= ' + formatMoney(1000 * exchangeRate, 'IDR');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
-  function setType(t) {
-    curType = t;
-    document.querySelectorAll('.seg button').forEach(function (b) {
-      b.className = b.dataset.type === t ? 'active ' + t : '';
-    });
-    fillCats();
-  }
+        function closeRateModal() {
+            const modal = document.getElementById('rate-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
 
-  amountEl.addEventListener('input', function () {
-    var digits = amountEl.value.replace(/\D/g, '').replace(/^0+/, '');
-    amountEl.value = digits ? Number(digits).toLocaleString('id-ID') : '';
-  });
+        function saveExchangeRate(e) {
+            e.preventDefault();
+            const newRate = parseFloat(document.getElementById('exchange-rate-input').value);
+            if (!newRate || newRate <= 0) return;
 
-  document.querySelectorAll('.seg button').forEach(function (b) {
-    b.addEventListener('click', function () { setType(b.dataset.type); });
-  });
+            exchangeRate = newRate;
+            localStorage.setItem('dompetku_v2_rate', exchangeRate);
+            updateRateLabels();
+            closeRateModal();
+            updateUI();
+            showToast(`Exchange rate updated: 1 NTD = ${new Intl.NumberFormat('id-ID').format(exchangeRate)} IDR`);
+        }
 
-  $('fab').addEventListener('click', openSheet);
-  $('cancel').addEventListener('click', closeSheet);
-  $('overlay').addEventListener('click', function (e) { if (e.target === $('overlay')) closeSheet(); });
+        // Convert any transaction amount into target currency
+        function convertAmount(amount, fromCurr, toCurr) {
+            if (fromCurr === toCurr) return amount;
+            if (fromCurr === 'TWD' && toCurr === 'IDR') return amount * exchangeRate;
+            if (fromCurr === 'IDR' && toCurr === 'TWD') return amount / exchangeRate;
+            return amount;
+        }
 
-  $('form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var amount = parseInt(amountEl.value.replace(/\D/g, ''), 10);
-    if (!amount || amount <= 0) { amountEl.focus(); return; }
-    data.push({
-      id: Date.now(),
-      type: curType,
-      amount: amount,
-      cat: catEl.value,
-      note: $('note').value.trim(),
-      date: dateEl.value
-    });
-    save();
-    monthEl.value = dateEl.value.slice(0, 7);
-    closeSheet();
-    render();
-  });
+        // Get transactions filtered or converted based on "Include Converted" toggle
+        function getActiveTransactionsForDisplay() {
+            const combine = document.getElementById('combine-currencies')?.checked;
+            if (!combine) {
+                return transactions.filter(t => t.currency === displayCurrency);
+            }
+            return transactions.map(t => ({
+                ...t,
+                amount: convertAmount(t.amount, t.currency, displayCurrency)
+            }));
+        }
 
-  $('list').addEventListener('click', function (e) {
-    var btn = e.target.closest('.del');
-    if (!btn) return;
-    if (!confirm('Hapus transaksi ini?')) return;
-    var id = Number(btn.dataset.id);
-    data = data.filter(function (t) { return t.id !== id; });
-    save();
-    render();
-  });
+        // Format Currency (IDR & TWD/NTD)
+        function formatMoney(amount, currency = displayCurrency) {
+            if (currency === 'TWD') {
+                return 'NT$ ' + new Intl.NumberFormat('en-US', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 2
+                }).format(amount);
+            }
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(amount);
+        }
 
-  monthEl.addEventListener('change', function () {
-    if (!monthEl.value) monthEl.value = todayStr().slice(0, 7);
-    render();
-  });
+        // Switch Display Currency (Summary & Charts)
+        function setDisplayCurrency(curr, triggerUpdate = true) {
+            displayCurrency = curr;
+            localStorage.setItem('dompetku_v2_disp_curr', curr);
 
-  $('exportBtn').addEventListener('click', function () {
-    if (!data.length) { alert('Belum ada data untuk diekspor.'); return; }
-    var rows = [['Tanggal', 'Jenis', 'Kategori', 'Catatan', 'Jumlah']];
-    data.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (t) {
-      rows.push([t.date, t.type === 'in' ? 'Pemasukan' : 'Pengeluaran', t.cat, t.note, t.amount]);
-    });
-    var csv = rows.map(function (r) {
-      return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
-    }).join('\n');
-    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'keuangan-' + todayStr() + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-  });
+            const btnIDR = document.getElementById('btn-curr-IDR');
+            const btnTWD = document.getElementById('btn-curr-TWD');
+            
+            if (curr === 'IDR') {
+                btnIDR.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnTWD.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            } else {
+                btnTWD.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnIDR.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            }
 
-  $('clearBtn').addEventListener('click', function () {
-    if (!data.length) return;
-    if (!confirm('Hapus SEMUA data keuangan? Tindakan ini tidak bisa dibatalkan.')) return;
-    data = [];
-    save();
-    render();
-  });
+            document.getElementById('currency').value = curr;
+            updateAmountPrefix();
 
-  monthEl.value = todayStr().slice(0, 7);
-  render();
+            document.querySelectorAll('.display-curr-label').forEach(el => {
+                el.textContent = curr === 'TWD' ? 'NTD' : 'IDR';
+            });
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
-    });
-  }
-})();
-</script>
+            if (triggerUpdate) updateUI();
+        }
+
+        // Update Amount Input Prefix (Rp / NT$)
+        function updateAmountPrefix() {
+            const formCurr = document.getElementById('currency').value;
+            document.getElementById('amount-prefix').textContent = formCurr === 'TWD' ? 'NT$' : 'Rp';
+        }
+
+        // Populate Account Dropdowns in Form & Filter
+        function populateAccountSelects() {
+            const formSelect = document.getElementById('account');
+            const filterSelect = document.getElementById('filter-account');
+            const currentFilter = filterSelect.value;
+
+            formSelect.innerHTML = '';
+            filterSelect.innerHTML = '<option value="all">All Accounts</option>';
+
+            accounts.forEach(acc => {
+                const opt1 = document.createElement('option');
+                opt1.value = acc;
+                opt1.textContent = acc;
+                formSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = acc;
+                opt2.textContent = acc;
+                filterSelect.appendChild(opt2);
+            });
+
+            if (accounts.includes(currentFilter)) {
+                filterSelect.value = currentFilter;
+            }
+        }
+
+        // Populate Category Dropdown in Form
+        function updateCategoryDropdown() {
+            const type = document.querySelector('input[name="type"]:checked').value;
+            const categorySelect = document.getElementById('category');
+            categorySelect.innerHTML = '';
+
+            const list = categories[type] || [];
+            if (list.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = 'General';
+                opt.textContent = 'General';
+                categorySelect.appendChild(opt);
+                return;
+            }
+
+            list.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat;
+                option.textContent = cat;
+                categorySelect.appendChild(option);
+            });
+        }
+
+        // Submit New Transaction
+        document.getElementById('transaction-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const type = document.querySelector('input[name="type"]:checked').value;
+            const account = document.getElementById('account').value;
+            const currency = document.getElementById('currency').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const category = document.getElementById('category').value;
+            const date = document.getElementById('date').value;
+            const description = document.getElementById('description').value.trim();
+
+            if (!amount || amount <= 0 || !description || !date || !account) return;
+
+            const newTransaction = {
+                id: Date.now(),
+                type,
+                account,
+                currency,
+                amount,
+                category,
+                date,
+                description
+            };
+
+            transactions.unshift(newTransaction);
+            saveAllData();
+            
+            if (displayCurrency !== currency && !document.getElementById('combine-currencies').checked) {
+                setDisplayCurrency(currency, false);
+            }
+
+            updateUI();
+
+            document.getElementById('amount').value = '';
+            document.getElementById('description').value = '';
+            showToast('Transaction saved!');
+        });
+
+        // Delete Transaction
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            saveAllData();
+            updateUI();
+            showToast('Transaction deleted');
+        }
+
+        // Save State to LocalStorage
+        function saveAllData() {
+            localStorage.setItem('dompetku_v2_transactions', JSON.stringify(transactions));
+            localStorage.setItem('dompetku_v2_accounts', JSON.stringify(accounts));
+            localStorage.setItem('dompetku_v2_categories', JSON.stringify(categories));
+        }
+
+        // Update Entire UI
+        function updateUI() {
+            calculateSummaryAndAccounts();
+            renderTransactions();
+            renderChart();
+            lucide.createIcons();
+        }
+
+        // Calculate Total & Per-Account Balances
+        function calculateSummaryAndAccounts() {
+            const currTransactions = getActiveTransactionsForDisplay();
+
+            const income = currTransactions
+                .filter(t => t.type === 'income')
+                .reduce((acc, curr) => acc + curr.amount, 0);
+
+            const expense = currTransactions
+                .filter(t => t.type === 'expense')
+                .reduce((acc, curr) => acc + curr.amount, 0);
+
+            const balance = income - expense;
+
+            document.getElementById('total-balance').textContent = formatMoney(balance, displayCurrency);
+            document.getElementById('total-income').textContent = formatMoney(income, displayCurrency);
+            document.getElementById('total-expense').textContent = formatMoney(expense, displayCurrency);
+
+            // Calculate balance per account
+            const accGrid = document.getElementById('account-balances-grid');
+            accGrid.innerHTML = accounts.map(acc => {
+                const accTx = currTransactions.filter(t => t.account === acc);
+                const accInc = accTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                const accExp = accTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+                const accBal = accInc - accExp;
+
+                const balColor = accBal < 0 ? 'text-rose-600' : 'text-slate-900';
+
+                return `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60 hover:border-emerald-300 transition">
+                        <div class="flex items-center gap-2 text-slate-500 text-xs font-medium mb-1">
+                            <i data-lucide="wallet" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                            <span class="truncate">${escapeHTML(acc)}</span>
+                        </div>
+                        <p class="font-bold text-sm sm:text-base ${balColor} truncate">
+                            ${formatMoney(accBal, displayCurrency)}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render Transaction History List
+        function renderTransactions() {
+            const listContainer = document.getElementById('transaction-list');
+            const filterType = document.getElementById('filter-type').value;
+            const filterAccount = document.getElementById('filter-account').value;
+
+            let filtered = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            if (filterType !== 'all') {
+                filtered = filtered.filter(t => t.type === filterType);
+            }
+            if (filterAccount !== 'all') {
+                filtered = filtered.filter(t => t.account === filterAccount);
+            }
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-10 px-4 border-2 border-dashed border-slate-100 rounded-2xl">
+                        <div class="bg-slate-50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
+                            <i data-lucide="inbox" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-600">No transaction history found</p>
+                        <p class="text-xs text-slate-400 mt-1">Record a new transaction or adjust your filters above.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(t => {
+                const isIncome = t.type === 'income';
+                const badgeColor = isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600';
+                const amountColor = isIncome ? 'text-emerald-600' : 'text-rose-600';
+                const sign = isIncome ? '+' : '-';
+                const iconName = isIncome ? 'arrow-down-left' : 'arrow-up-right';
+
+                const formattedDate = new Date(t.date).toLocaleDateString('en-US', {
+                    day: 'numeric', month: 'short', year: 'numeric'
+                });
+
+                const currBadge = t.currency === 'TWD' 
+                    ? '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded">NTD</span>'
+                    : '<span class="px-1.5 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-800 rounded">IDR</span>';
+
+                // Show converted sub-label if different from current display currency
+                let convertedSub = '';
+                if (t.currency !== displayCurrency) {
+                    const convVal = convertAmount(t.amount, t.currency, displayCurrency);
+                    convertedSub = `<span class="block text-[11px] text-slate-400 font-normal">≈ ${formatMoney(convVal, displayCurrency)}</span>`;
+                }
+
+                return `
+                    <div class="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/50 transition group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="${badgeColor} p-2.5 rounded-xl shrink-0">
+                                <i data-lucide="${iconName}" class="w-5 h-5"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <p class="font-medium text-sm text-slate-900 truncate">${escapeHTML(t.description)}</p>
+                                    ${currBadge}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                                    <span class="font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHTML(t.account)}</span>
+                                    <span>•</span>
+                                    <span>${escapeHTML(t.category)}</span>
+                                    <span>•</span>
+                                    <span>${formattedDate}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0 ml-2 text-right">
+                            <div>
+                                <span class="font-semibold text-sm ${amountColor}">
+                                    ${sign} ${formatMoney(t.amount, t.currency)}
+                                </span>
+                                ${convertedSub}
+                            </div>
+                            <button onclick="deleteTransaction(${t.id})" class="text-slate-300 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Delete">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Switch Chart Mode
+        function switchChartMode(mode) {
+            chartMode = mode;
+            ['category', 'comparison', 'account'].forEach(m => {
+                const btn = document.getElementById(`tab-chart-${m}`);
+                if (m === mode) {
+                    btn.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+                }
+            });
+            renderChart();
+        }
+
+        // Render Analytics Chart
+        function renderChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            const emptyMsg = document.getElementById('empty-chart-msg');
+            const canvas = document.getElementById('mainChart');
+
+            const currTx = getActiveTransactionsForDisplay();
+
+            if (mainChartInstance) {
+                mainChartInstance.destroy();
+            }
+
+            if (currTx.length === 0) {
+                canvas.classList.add('hidden');
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+
+            canvas.classList.remove('hidden');
+            emptyMsg.classList.add('hidden');
+
+            if (chartMode === 'category') {
+                const expenses = currTx.filter(t => t.type === 'expense');
+                if (expenses.length === 0) {
+                    canvas.classList.add('hidden');
+                    emptyMsg.classList.remove('hidden');
+                    return;
+                }
+
+                const categoryTotals = {};
+                expenses.forEach(t => {
+                    categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
+                });
+
+                mainChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(categoryTotals),
+                        datasets: [{
+                            data: Object.values(categoryTotals),
+                            backgroundColor: ['#10b981', '#f43f5e', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'],
+                            borderWidth: 0,
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '65%',
+                        plugins: {
+                            legend: { position: 'right', labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) => ` ${c.label}: ${formatMoney(c.raw, displayCurrency)}`
+                                }
+                            }
+                        }
+                    }
+                });
+
+            } else if (chartMode === 'comparison') {
+                const totalInc = currTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                const totalExp = currTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+                mainChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Total Income', 'Total Expenses'],
+                        datasets: [{
+                            label: displayCurrency,
+                            data: [totalInc, totalExp],
+                            backgroundColor: ['#10b981', '#f43f5e'],
+                            borderRadius: 10,
+                            barThickness: 48
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) => ` ${formatMoney(c.raw, displayCurrency)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+
+            } else if (chartMode === 'account') {
+                const accLabels = accounts;
+                const accBalances = accounts.map(acc => {
+                    const accTx = currTx.filter(t => t.account === acc);
+                    const inc = accTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                    const exp = accTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+                    return inc - exp;
+                });
+
+                mainChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: accLabels,
+                        datasets: [{
+                            label: 'Account Balance',
+                            data: accBalances,
+                            backgroundColor: accBalances.map(val => val >= 0 ? '#3b82f6' : '#f43f5e'),
+                            borderRadius: 8,
+                            barThickness: 36
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) => ` Balance: ${formatMoney(c.raw, displayCurrency)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: { grid: { color: '#f1f5f9' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- ACCOUNTS & CATEGORIES MANAGEMENT (MODAL) ---
+        function openSettingsModal(defaultTab = 'accounts') {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            switchSettingsTab(defaultTab);
+            renderSettingsLists();
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchSettingsTab(tab) {
+            const btnAcc = document.getElementById('stab-accounts');
+            const btnCat = document.getElementById('stab-categories');
+            const contAcc = document.getElementById('scontent-accounts');
+            const contCat = document.getElementById('scontent-categories');
+
+            if (tab === 'accounts') {
+                btnAcc.className = 'py-2 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnCat.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 transition';
+                contAcc.classList.remove('hidden');
+                contCat.classList.add('hidden');
+            } else {
+                btnCat.className = 'py-2 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnAcc.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 transition';
+                contCat.classList.remove('hidden');
+                contAcc.classList.add('hidden');
+            }
+        }
+
+        function renderSettingsLists() {
+            // Render Accounts List
+            const accList = document.getElementById('settings-account-list');
+            accList.innerHTML = accounts.map((acc, index) => `
+                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                    <span class="text-sm font-medium text-slate-800">${escapeHTML(acc)}</span>
+                    ${accounts.length > 1 ? `
+                        <button onclick="deleteAccount(${index})" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition" title="Delete Account">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    ` : '<span class="text-[10px] text-slate-400">Min. 1 account</span>'}
+                </div>
+            `).join('');
+
+            // Render Expense Categories
+            const expList = document.getElementById('settings-cat-expense-list');
+            expList.innerHTML = categories.expense.map((cat, index) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-100">
+                    ${escapeHTML(cat)}
+                    ${categories.expense.length > 1 ? `
+                        <button onclick="deleteCategory('expense', ${index})" class="hover:text-rose-950 ml-0.5" title="Delete">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    ` : ''}
+                </span>
+            `).join('');
+
+            // Render Income Categories
+            const incList = document.getElementById('settings-cat-income-list');
+            incList.innerHTML = categories.income.map((cat, index) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                    ${escapeHTML(cat)}
+                    ${categories.income.length > 1 ? `
+                        <button onclick="deleteCategory('income', ${index})" class="hover:text-emerald-950 ml-0.5" title="Delete">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    ` : ''}
+                </span>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function addAccount(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-account-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            if (accounts.some(a => a.toLowerCase() === name.toLowerCase())) {
+                showToast('Account already exists!');
+                return;
+            }
+
+            accounts.push(name);
+            saveAllData();
+            populateAccountSelects();
+            renderSettingsLists();
+            updateUI();
+            input.value = '';
+            showToast(`Account "${name}" added`);
+        }
+
+        function deleteAccount(index) {
+            if (accounts.length <= 1) return;
+            const removed = accounts.splice(index, 1)[0];
+            saveAllData();
+            populateAccountSelects();
+            renderSettingsLists();
+            updateUI();
+            showToast(`Account "${removed}" deleted`);
+        }
+
+        function addCategory(e) {
+            e.preventDefault();
+            const type = document.getElementById('new-cat-type').value;
+            const input = document.getElementById('new-cat-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            if (categories[type].some(c => c.toLowerCase() === name.toLowerCase())) {
+                showToast('Category already exists!');
+                return;
+            }
+
+            categories[type].push(name);
+            saveAllData();
+            updateCategoryDropdown();
+            renderSettingsLists();
+            input.value = '';
+            showToast(`Category "${name}" added`);
+        }
+
+        function deleteCategory(type, index) {
+            if (categories[type].length <= 1) return;
+            const removed = categories[type].splice(index, 1)[0];
+            saveAllData();
+            updateCategoryDropdown();
+            renderSettingsLists();
+            showToast(`Category "${removed}" deleted`);
+        }
+
+        // Export CSV
+        function exportCSV() {
+            if (transactions.length === 0) {
+                showToast('No data available to export');
+                return;
+            }
+
+            let csvContent = "Date,Account,Type,Category,Description,Currency,Amount\n";
+            transactions.forEach(t => {
+                const typeLabel = t.type === 'income' ? 'Income' : 'Expense';
+                const desc = `"${t.description.replace(/"/g, '""')}"`;
+                const acc = `"${t.account.replace(/"/g, '""')}"`;
+                csvContent += `${t.date},${acc},${typeLabel},${t.category},${desc},${t.currency},${t.amount}\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `DompetKu_Report_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('CSV file downloaded!');
+        }
+
+        // Reset Modal
+        function openResetModal() {
+            if (transactions.length === 0) {
+                showToast('Transaction history is already empty');
+                return;
+            }
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmReset() {
+            transactions = [];
+            saveAllData();
+            updateUI();
+            closeResetModal();
+            showToast('All transaction history deleted');
+        }
+
+        // Toast Notification
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // HTML Sanitization
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
+    </script>
+    <script>
+        // Daftarkan service worker (agar bisa offline)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('sw.js').catch(function () {});
+            });
+        }
+    </script>
 </body>
 </html>
