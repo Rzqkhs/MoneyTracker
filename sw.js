@@ -1,40 +1,75 @@
-// Service worker DompetKu: membuat aplikasi bisa dibuka tanpa internet.
-// Aplikasi memakai library dari internet (Tailwind, Chart.js, Lucide, font Inter).
-// Pertama kali dibuka harus ONLINE agar semuanya tersimpan; setelah itu bisa offline.
-// Jika Anda mengubah file aplikasi, naikkan versi (v1 -> v2) agar HP memuat yang terbaru.
-var CACHE = 'dompetku-v1';
-var LOCAL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+/* Mani — Service Worker (offline-first)
+ * Semua file aplikasi disimpan di cache saat kunjungan pertama, sesudah itu aplikasi
+ * jalan tanpa internet. Saat online, file diperbarui diam-diam di latar belakang
+ * (stale-while-revalidate), jadi update dari GitHub otomatis muncul di kunjungan berikutnya.
+ * Jika daftar file di ASSETS berubah, naikkan CACHE_VERSION.
+ */
+const CACHE_VERSION = 'v1';
+const CACHE = `mani-${CACHE_VERSION}`;
 
-self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(LOCAL); }));
-  self.skipWaiting();
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './vendor/tailwind.js',
+  './vendor/lucide-mini.js',
+  './vendor/fonts.css',
+  './vendor/fonts/Inter-400.woff',
+  './vendor/fonts/Inter-500.woff',
+  './vendor/fonts/Inter-600.woff',
+  './vendor/fonts/Inter-700.woff',
+  './vendor/fonts/JetBrainsMono-400.woff',
+  './vendor/fonts/JetBrainsMono-700.woff',
+  './icons/logo.svg',
+  './icons/favicon.svg',
+  './icons/favicon-32.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
+  );
 });
 
-self.addEventListener('activate', function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; })
-        .map(function (k) { return caches.delete(k); }));
-    })
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mani-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Ambil dari cache dulu (cepat & offline), sambil memperbarui cache di belakang layar.
-self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET') return;
-  var url = new URL(e.request.url);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // hanya file milik aplikasi sendiri
 
-  e.respondWith(
-    caches.open(CACHE).then(function (cache) {
-      return cache.match(e.request).then(function (hit) {
-        var network = fetch(e.request).then(function (res) {
-          if (res && (res.ok || res.type === 'opaque')) cache.put(e.request, res.clone());
-          return res;
-        }).catch(function () { return hit || cache.match('./index.html'); });
-        return hit || network;
-      });
-    })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const isPage = req.mode === 'navigate';
+    const cached = await cache.match(isPage ? './index.html' : req, { ignoreSearch: true });
+
+    const refresh = fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          cache.put(isPage ? './index.html' : req, res.clone());
+        }
+        return res;
+      })
+      .catch(() => null);
+
+    if (cached) {
+      event.waitUntil(refresh);
+      return cached;
+    }
+    const fresh = await refresh;
+    return fresh || (isPage ? cache.match('./index.html') : Response.error());
+  })());
 });
